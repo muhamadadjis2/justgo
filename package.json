@@ -1,0 +1,57 @@
+{
+  "name": "campus-jastip",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Campus Jastip — Telegram bot jastip kampus (pilot UPI): dual-deposit, dispatch round-robin, live tracking & chat anonim.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "dev": "npm run build:css && tsx watch src/main.ts all",
+    "build": "prisma generate && tsc -p tsconfig.build.json && npm run build:css",
+    "build:css": "tailwindcss -i src/admin/styles.css -o public/admin.css --minify",
+    "watch:css": "tailwindcss -i src/admin/styles.css -o public/admin.css --watch",
+    "gen:icons": "node scripts/gen-icons.mjs",
+    "start": "node dist/main.js",
+    "start:worker": "node dist/main.js worker",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node scripts/test.mjs",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "admin:create": "tsx src/cli/create-admin.ts",
+    "dummy:seed": "tsx src/cli/dummy.ts seed",
+    "dummy:clean": "tsx src/cli/dummy.ts clean",
+    "audit": "npm audit --omit=dev"
+  },
+  "dependencies": {
+    "@fastify/cookie": "11.1.5",
+    "@fastify/formbody": "9.0.2",
+    "@fastify/helmet": "13.2.1",
+    "@fastify/multipart": "10.1.9",
+    "@fastify/rate-limit": "11.3.0",
+    "@fontsource-variable/inter": "5.3.0",
+    "@fontsource-variable/plus-jakarta-sans": "5.3.0",
+    "@prisma/adapter-mariadb": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "dotenv": "18.0.10",
+    "fastify": "5.12.8",
+    "leaflet": "1.9.4",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "@types/node": "24.19.4",
+    "lucide-static": "1.88.0",
+    "pino-pretty": "13.2.0",
+    "prisma": "7.10.1",
+    "tailwindcss": "4.3.5",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "effect": "3.22.6"
+  }
+}

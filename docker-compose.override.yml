@@ -1,0 +1,12 @@
+# Override development (dimuat otomatis oleh `docker compose up`). JANGAN dipakai di server production.
+services:
+  mysql:
+    ports:
+      - "127.0.0.1:3307:3306" # hanya localhost: untuk prisma migrate dev, test, dan HeidiSQL
+    networks: [db, devhost]
+  api:
+    ports:
+      - "127.0.0.1:${API_HOST_PORT:-3000}:3000" # dashboard admin: http://localhost:${API_HOST_PORT}/admin (ubah API_HOST_PORT di .env bila 3000 terpakai)
+
+networks:
+  devhost: {} # jaringan biasa agar port MySQL bisa dipublish ke localhost

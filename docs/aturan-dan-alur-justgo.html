@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JustGO — Aturan &amp; Alur Customer, Driver, dan Pembayaran</title>
+<style>
+  :root {
+    --green: #16a34a; --green-soft: #dcfce7; --orange: #ea580c; --orange-soft: #ffedd5;
+    --blue: #2563eb; --blue-soft: #dbeafe; --red: #dc2626; --red-soft: #fee2e2;
+    --amber: #b45309; --amber-soft: #fef3c7; --violet: #7c3aed; --violet-soft: #ede9fe;
+    --ink: #0f172a; --ink2: #334155; --muted: #64748b; --line: #e2e8f0; --bg: #f8fafc; --card: #fff;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 15px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: var(--ink2); background: var(--bg); }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px 80px; }
+  header.hero { background: linear-gradient(135deg, #052e16 0%, #14532d 55%, #7c2d12 100%); color: #e2e8f0; padding: 44px 20px 36px; }
+  header.hero .wrap { padding-bottom: 0; }
+  .brand { font-weight: 800; font-size: 15px; letter-spacing: .02em; }
+  .brand b:first-child { color: #4ade80; } .brand b:last-child { color: #fb923c; }
+  h1 { color: #fff; font-size: 30px; line-height: 1.25; margin: 10px 0 8px; letter-spacing: -.01em; }
+  .hero p { margin: 0; max-width: 760px; color: #cbd5e1; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .chip { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); color: #f1f5f9; border-radius: 999px; padding: 3px 12px; font-size: 12.5px; }
+
+  nav.toc { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 22px; margin: -22px 0 28px; position: relative; box-shadow: 0 8px 24px -16px rgba(15,23,42,.35); }
+  nav.toc h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 8px; border: 0; padding: 0; }
+  nav.toc ol { margin: 0; padding-left: 20px; columns: 2; column-gap: 32px; }
+  nav.toc li { margin: 2px 0; break-inside: avoid; }
+
+  section { margin-top: 44px; }
+  h2 { color: var(--ink); font-size: 22px; margin: 0 0 6px; padding-bottom: 8px; border-bottom: 2px solid var(--line); letter-spacing: -.01em; }
+  h2 .n { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--ink); color: #fff; font-size: 14px; margin-right: 8px; vertical-align: 2px; }
+  h3 { color: var(--ink); font-size: 17px; margin: 26px 0 8px; }
+  h4 { color: var(--ink); font-size: 14.5px; margin: 0 0 6px; }
+  .lead { color: var(--muted); margin: 6px 0 16px; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 3px 0; }
+  code, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; background: #f1f5f9; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; color: var(--ink); }
+  b, strong { color: var(--ink); }
+
+  .grid { display: grid; gap: 16px; }
+  .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+  .card.green { border-top: 4px solid var(--green); } .card.orange { border-top: 4px solid var(--orange); }
+  .card.blue { border-top: 4px solid var(--blue); } .card.violet { border-top: 4px solid var(--violet); }
+  .card ul { margin: 6px 0 0; padding-left: 18px; }
+  .role-ico { font-size: 26px; line-height: 1; }
+
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: #f1f5f9; color: var(--ink); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.total td { background: #f8fafc; font-weight: 700; color: var(--ink); }
+
+  .note { border-radius: 12px; padding: 12px 16px; margin: 14px 0; border: 1px solid; }
+  .note.info { background: var(--blue-soft); border-color: #bfdbfe; color: #1e3a8a; }
+  .note.warn { background: var(--amber-soft); border-color: #fde68a; color: #78350f; }
+  .note.danger { background: var(--red-soft); border-color: #fecaca; color: #7f1d1d; }
+  .note.ok { background: var(--green-soft); border-color: #bbf7d0; color: #14532d; }
+  .note b { color: inherit; }
+
+  .pill { display: inline-block; border-radius: 999px; padding: 1px 9px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .p-green { background: var(--green-soft); color: #166534; } .p-orange { background: var(--orange-soft); color: #9a3412; }
+  .p-blue { background: var(--blue-soft); color: #1e40af; } .p-red { background: var(--red-soft); color: #991b1b; }
+  .p-amber { background: var(--amber-soft); color: #92400e; } .p-gray { background: #e2e8f0; color: #334155; }
+  .p-violet { background: var(--violet-soft); color: #5b21b6; }
+
+  /* Diagram alur horizontal */
+  .flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0; margin: 12px 0; }
+  .step { flex: 1 1 150px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; position: relative; margin: 6px 22px 6px 0; min-width: 150px; }
+  .step:not(:last-child)::after { content: "➜"; position: absolute; right: -19px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 16px; }
+  .step .k { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .step .t { font-weight: 700; color: var(--ink); margin: 2px 0 4px; }
+  .step p { margin: 0; font-size: 13px; color: var(--muted); }
+  .step.green { background: #f0fdf4; border-color: #bbf7d0; } .step.orange { background: #fff7ed; border-color: #fed7aa; }
+  .step.blue { background: #eff6ff; border-color: #bfdbfe; } .step.red { background: #fef2f2; border-color: #fecaca; }
+  .step.amber { background: #fffbeb; border-color: #fde68a; } .step.gray { background: #f8fafc; }
+
+  /* Langkah bernomor vertikal */
+  .steps { counter-reset: s; list-style: none; padding: 0; margin: 10px 0; }
+  .steps > li { counter-increment: s; position: relative; padding: 2px 0 12px 44px; margin: 0; }
+  .steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; }
+  .steps > li:not(:last-child)::after { content: ""; position: absolute; left: 13.5px; top: 30px; bottom: 0; width: 1px; background: var(--line); }
+  .steps.green > li::before { background: var(--green); } .steps.orange > li::before { background: var(--orange); } .steps.blue > li::before { background: var(--blue); }
+
+  .money { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; color: var(--ink); }
+  .who { font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 6px; margin-right: 6px; vertical-align: 1px; }
+  .who.c { background: var(--blue-soft); color: #1e40af; } .who.d { background: var(--orange-soft); color: #9a3412; }
+  .who.a { background: var(--violet-soft); color: #5b21b6; } .who.s { background: #e2e8f0; color: #334155; }
+
+  .status-map { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 14px 0 6px; }
+  .st { border-radius: 12px; padding: 10px 12px; border: 1px solid var(--line); background: var(--card); font-size: 13px; }
+  .st .code { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; font-weight: 700; color: var(--ink); display: block; }
+  .st .lbl { font-weight: 700; color: var(--ink); display: block; margin: 2px 0; }
+  .st.main { border-left: 4px solid var(--green); }
+  .st.side { border-left: 4px solid var(--amber); }
+  .st.end { border-left: 4px solid var(--red); }
+
+  footer { margin-top: 56px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 16px; }
+
+  @media (max-width: 860px) {
+    .g2, .g3, .g4, .status-map { grid-template-columns: 1fr; }
+    nav.toc ol { columns: 1; }
+    .step { margin-right: 0; flex-basis: 100%; }
+    .step:not(:last-child)::after { content: "⬇"; right: auto; left: 50%; top: auto; bottom: -19px; transform: translateX(-50%); }
+    .step { margin-bottom: 20px; }
+  }
+  @media print {
+    body { background: #fff; font-size: 12.5px; }
+    header.hero { background: #14532d !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    nav.toc { box-shadow: none; margin-top: 12px; }
+    section { break-inside: avoid-page; }
+    .card, .step, table { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="brand"><b>Just</b><b>GO</b> · Panduan internal</div>
+    <h1>Aturan &amp; Alur Customer, Driver, dan Pembayaran</h1>
+    <p>Rangkuman cara kerja JustGO sesuai yang sudah dibangun di aplikasi: siapa melakukan apa, bagaimana uang bergerak di tiap metode bayar, dan pengaman apa saja yang mencegah kerugian.</p>
+    <div class="chips">
+      <span class="chip">🛍️ Customer</span><span class="chip">🛵 Driver / Runner</span><span class="chip">🧑‍💼 Admin</span>
+      <span class="chip">💳 Bayar Saldo Deposit</span><span class="chip">💵 Bayar CASH</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+<nav class="toc">
+  <h2>Isi</h2>
+  <ol>
+    <li><a href="#peran">Peran &amp; tanggung jawab</a></li>
+    <li><a href="#angka">Angka-angka penting</a></li>
+    <li><a href="#dompet">Jenis saldo (dompet)</a></li>
+    <li><a href="#customer">Aturan &amp; alur Customer</a></li>
+    <li><a href="#driver">Aturan &amp; alur Driver</a></li>
+    <li><a href="#order">Perjalanan satu order (status)</a></li>
+    <li><a href="#bayar-deposit">Pembayaran: Saldo Deposit</a></li>
+    <li><a href="#bayar-cash">Pembayaran: CASH</a></li>
+    <li><a href="#bandingkan">Deposit vs CASH: perbandingan</a></li>
+    <li><a href="#topup">Alur top-up saldo</a></li>
+    <li><a href="#tarik">Alur penarikan pendapatan driver</a></li>
+    <li><a href="#batal">Batal, masalah, sengketa &amp; refund</a></li>
+    <li><a href="#live">Live location &amp; bukti</a></li>
+    <li><a href="#pengaman">Pengaman anti-kerugian</a></li>
+    <li><a href="#admin">Tugas admin sehari-hari</a></li>
+  </ol>
+</nav>
+
+<!-- 1 ------------------------------------------------------------------>
+<section id="peran">
+  <h2><span class="n">1</span>Peran &amp; tanggung jawab</h2>
+  <p class="lead">Semua interaksi customer &amp; driver lewat <b>satu bot Telegram</b>. Admin bekerja di <b>dashboard web</b> (login + kode authenticator/2FA) dan menerima notifikasi di akun Telegram admin.</p>
+  <div class="grid g4">
+    <div class="card blue"><div class="role-ico">🛍️</div><h4>Customer</h4>
+      <ul><li>Daftar sendiri di bot (bagikan nomor HP disarankan).</li><li>Membuat pesanan titip belanja.</li><li>Bayar pakai <b>saldo deposit</b> atau <b>CASH</b>.</li><li>Wajib memberi ulasan setelah order selesai.</li></ul></div>
+    <div class="card orange"><div class="role-ico">🛵</div><h4>Driver (Runner)</h4>
+      <ul><li><b>Didaftarkan oleh admin</b>, tidak bisa daftar sendiri di bot.</li><li>Menautkan akun Telegram dengan nomornya.</li><li>ON DUTY → menerima tawaran → belanja → antar.</li><li>Wajib Live Location selama order.</li></ul></div>
+    <div class="card violet"><div class="role-ico">🧑‍💼</div><h4>Admin</h4>
+      <ul><li>Mendaftarkan &amp; memverifikasi driver.</li><li>Menyetujui top-up (cocokkan mutasi).</li><li>Mentransfer penarikan driver.</li><li>Menangani tiket, sengketa, ulasan rendah.</li></ul></div>
+    <div class="card green"><div class="role-ico">⚙️</div><h4>Sistem (otomatis)</h4>
+      <ul><li>Membagi order ke driver secara bergiliran.</li><li>Menahan &amp; memotong saldo.</li><li>Pengingat live location, auto-batal, rekonsiliasi saldo.</li><li>Ringkasan harian ke admin.</li></ul></div>
+  </div>
+</section>
+
+<!-- 2 ------------------------------------------------------------------>
+<section id="angka">
+  <h2><span class="n">2</span>Angka-angka penting</h2>
+  <p class="lead">Ini nilai <b>default</b>. Semuanya bisa diubah di file <code>.env</code> tanpa mengubah kode.</p>
+  <div class="grid g2">
+    <table>
+      <tr><th>Biaya &amp; batas order</th><th class="num">Nilai</th></tr>
+      <tr><td>Ongkos jasa driver (berdasarkan jarak, lihat di bawah)</td><td class="num">Rp4.000 – Rp20.000</td></tr>
+      <tr><td>Biaya platform JustGO (5% estimasi belanja)</td><td class="num">Rp1.000 – Rp2.000</td></tr>
+      <tr><td>Estimasi harga barang (min–maks)</td><td class="num">Rp1.000 – Rp500.000</td></tr>
+      <tr><td>Batas estimasi order CASH</td><td class="num">Rp50.000 (atur di Tarif)</td></tr>
+      <tr><td>Toleransi selisih harga struk</td><td class="num">20% estimasi, min Rp5.000</td></tr>
+      <tr><td>Saldo minimal customer untuk bayar pakai deposit</td><td class="num">Rp25.000</td></tr>
+      <tr><td>Deposit driver minimal untuk order CASH</td><td class="num">= biaya platform order itu (maks Rp2.000)</td></tr>
+      <tr><td>Deposit driver untuk order Saldo Deposit</td><td class="num">tidak perlu</td></tr>
+      <tr><td>Ulasan wajib untuk order selesai dalam</td><td class="num">14 hari terakhir</td></tr>
+    </table>
+    <table>
+      <tr><th>Waktu, saldo &amp; penarikan</th><th class="num">Nilai</th></tr>
+      <tr><td>Top-up (min–maks), + kode unik</td><td class="num">Rp25.000 – Rp1.000.000, +1–299</td></tr>
+      <tr><td>Waktu driver menjawab tawaran</td><td class="num">60 detik</td></tr>
+      <tr><td>Cari ulang driver bila belum ada</td><td class="num">tiap 60 detik</td></tr>
+      <tr><td>Auto-batal bila tetap tidak ada driver</td><td class="num">30 menit</td></tr>
+      <tr><td>Jarak maks driver ke titik ambil</td><td class="num">1,5 km</td></tr>
+      <tr><td>Minimal penarikan pendapatan</td><td class="num">Rp10.000</td></tr>
+      <tr><td>Cutoff penarikan (WIB)</td><td class="num">15.00</td></tr>
+      <tr><td>Biaya transfer penarikan (selain BCA)</td><td class="num">Rp2.500 (BCA gratis)</td></tr>
+    </table>
+  </div>
+
+  <h3 id="ongkir">2.1 Ongkir (tier per jarak, diatur di dashboard)</h3>
+  <p>Customer hanya melihat <b>satu angka: Ongkir</b> = ongkos jasa driver + biaya platform. Biaya platform <b>tidak dirinci di Telegram</b>; rinciannya hanya ada di dashboard admin. Ongkir dihitung saat pesanan dibuat dan tidak berubah lagi. Semua angka di bawah adalah <b>tarif awal</b> dan bisa diubah admin kapan saja di <b>dashboard → Tarif</b> (berlaku untuk order baru).</p>
+  <div class="grid g2">
+    <div class="card orange"><h4>🛵 Ongkos jasa driver — tier jarak</h4>
+      <p class="mono">≤1,5 km Rp7.500 · 1,5–3 km Rp9.000 · &gt;3 km Rp10.500</p>
+      <p>km = jarak lurus warung → titik antar × 1,3 (perkiraan jalan berbelok). Warung tanpa titik lokasi (hanya nama + patokan) dianggap <b>1,5 km</b>. Jumlah tier & batas km bebas diatur.</p></div>
+    <div class="card violet"><h4>🏢 Biaya platform &amp; tambahan belanja</h4>
+      <p class="mono">Platform Rp1.500 / order</p>
+      <p>Belanja <b>di atas Rp50.000</b>: ongkos driver <b>+Rp1.000</b> dan <b>wajib bayar pakai saldo deposit</b> (CASH tidak ditawarkan). Belanja <b>di atas Rp100.000</b>: <b>+Rp2.000</b> (bukan dijumlah).</p></div>
+  </div>
+  <table>
+    <tr><th>Contoh</th><th class="num">Jarak dihitung</th><th class="num">Jasa driver</th><th class="num">Platform</th><th class="num">Ongkir (dilihat customer)</th></tr>
+    <tr><td>Warung 1 km, belanja Rp30.000</td><td class="num">1,3 km</td><td class="num">7.500</td><td class="num">1.500</td><td class="num"><b>9.000</b></td></tr>
+    <tr><td>Warung 2 km, belanja Rp30.000</td><td class="num">2,6 km</td><td class="num">9.000</td><td class="num">1.500</td><td class="num"><b>10.500</b></td></tr>
+    <tr><td>Warung 3 km, belanja Rp30.000</td><td class="num">3,9 km</td><td class="num">10.500</td><td class="num">1.500</td><td class="num"><b>12.000</b></td></tr>
+    <tr><td>Warung 1 km, belanja Rp60.000 (wajib deposit)</td><td class="num">1,3 km</td><td class="num">8.500</td><td class="num">1.500</td><td class="num"><b>10.000</b></td></tr>
+    <tr><td>Warung 1 km, belanja Rp120.000 (wajib deposit)</td><td class="num">1,3 km</td><td class="num">9.500</td><td class="num">1.500</td><td class="num"><b>11.000</b></td></tr>
+  </table>
+  <div class="note info">Bot menampilkan <i>“Belanja ±Rp30.000 + ongkir Rp9.000 (±1,3 km) = Rp39.000”</i>. Customer disarankan mengirim <b>lokasi warung</b> agar ongkir akurat.</div>
+</section>
+
+<!-- 3 ------------------------------------------------------------------>
+<section id="dompet">
+  <h2><span class="n">3</span>Jenis saldo (dompet)</h2>
+  <p class="lead">Setiap gerakan uang dicatat di buku besar (ledger) yang tidak bisa diedit atau dihapus. Saldo tidak bisa minus dan tidak bisa terpakai dua kali.</p>
+  <div class="grid g3">
+    <div class="card blue"><h4>💳 Deposit Customer</h4>
+      <p>Diisi lewat top-up. Dipakai untuk membayar order metode <b>Saldo Deposit</b>. Saat order dibuat, saldo sebesar <b>estimasi total</b> (belanja + ongkir) <b>ditahan</b> (belum terpotong). Saldo yang ditahan tidak bisa dipakai untuk hal lain.</p></div>
+    <div class="card orange"><h4>🏦 Deposit Driver (jaminan)</h4>
+      <p>Diisi lewat top-up oleh driver. Bukan untuk ditarik. Fungsinya hanya untuk <b>biaya platform order CASH</b> (di bot disebut “potongan aplikasi”): driver ditawari order CASH bila deposit tersedianya minimal sebesar biaya platform order itu (maks Rp2.000). Order Saldo Deposit <b>tidak</b> memakai deposit driver, jadi driver tanpa deposit tetap bisa jalan.</p></div>
+    <div class="card green"><h4>💰 Pendapatan Driver</h4>
+      <p>Masuk dari order <b>Saldo Deposit</b> (uang belanja yang ditalangi + ongkos jasa). Bisa <b>ditarik</b> ke rekening/e-wallet, atau <b>dipindah</b> ke Deposit Driver.</p></div>
+  </div>
+  <div class="note info"><b>Istilah:</b> “<b>Ditahan</b>” (hold) berarti uang dikunci untuk order tertentu tapi masih milik pemiliknya. “<b>Dipotong</b>” (debit) berarti uang benar-benar keluar. Hold yang tidak terpakai selalu dilepas kembali.</div>
+</section>
+
+<!-- 4 ------------------------------------------------------------------>
+<section id="customer">
+  <h2><span class="n">4</span>Aturan &amp; alur Customer</h2>
+
+  <h3>4.1 Pendaftaran</h3>
+  <ol class="steps blue">
+    <li>Buka bot → <b>/start</b> → pilih <b>🛍️ Daftar sebagai Customer</b>.</li>
+    <li>Bagikan nomor HP lewat tombol 📱 (boleh <i>Lewati</i>, tapi <b>wajib</b> bila ingin bayar CASH). Nomor hanya diterima dari tombol kontak milik sendiri, jadi terverifikasi. Nomor <b>tidak</b> dibagikan ke driver.</li>
+    <li>Selesai. Menu: <b>Buat Pesanan</b>, <b>Cek Driver</b>, <b>Pesanan Saya</b>, <b>Saldo &amp; Top-up</b>, <b>Bantuan</b>.</li>
+  </ol>
+
+  <h3>4.2 Membuat pesanan</h3>
+  <div class="flow">
+    <div class="step blue"><div class="k">Langkah 1</div><div class="t">Mau titip apa?</div><p>Tulis barang, mis. “Nasi geprek 2 porsi”.</p></div>
+    <div class="step blue"><div class="k">Langkah 2</div><div class="t">Warungnya di mana?</div><p>Wajib: lokasi/link Maps, atau “nama, patokan”.</p></div>
+    <div class="step blue"><div class="k">Langkah 3</div><div class="t">Perkiraan harga</div><p>Estimasi harga barang (tanpa ongkir).</p></div>
+    <div class="step blue"><div class="k">Langkah 4</div><div class="t">Titik antar</div><p>Kirim lokasi (bisa pakai lokasi terakhir).</p></div>
+    <div class="step blue"><div class="k">Langkah 5</div><div class="t">Bayar &amp; konfirmasi</div><p>Lihat “belanja + ongkir = total” → pilih Saldo / CASH (+patokan opsional) → Pesan.</p></div>
+  </div>
+
+  <h3>4.3 Aturan customer</h3>
+  <table>
+    <tr><th>Aturan</th><th>Penjelasan</th></tr>
+    <tr><td>Satu order aktif</td><td>Customer hanya boleh punya 1 order berjalan. Selesaikan dulu sebelum pesan lagi.</td></tr>
+    <tr><td>Ulasan wajib</td><td>Order yang selesai (14 hari terakhir) harus diulas dulu sebelum pesan lagi: bintang driver (1–5), bintang JustGO (1–5), dan masukan singkat. Ulasan ≤ 2 bintang otomatis dikirim ke admin.</td></tr>
+    <tr><td>Alamat warung wajib</td><td>Harus ada lokasi Maps, atau nama tempat + patokan, supaya driver tidak salah warung.</td></tr>
+    <tr><td>Di dalam area layanan</td><td>Warung dan titik antar harus berada di area layanan yang <b>sama</b> dan aktif (area dikelola admin).</td></tr>
+    <tr><td>Ongkir</td><td>Satu angka (jasa driver + biaya platform), dihitung dari jarak warung → titik antar &amp; nilai belanja (lihat <a href="#ongkir">2.1</a>).</td></tr>
+    <tr><td>Bayar Saldo Deposit</td><td>Saldo minimal Rp25.000 <b>dan</b> saldo tersedia cukup untuk estimasi total (belanja + ongkir). Bila struk lebih mahal, kekurangannya dipotong dari sisa saldo (lihat <a href="#bayar-deposit">bagian 7</a>).</td></tr>
+    <tr><td>Bayar CASH</td><td>Wajib nomor HP terverifikasi dan estimasi maks Rp50.000 (driver menalangi belanja; atur di dashboard → Tarif).</td></tr>
+    <tr><td>Batal</td><td>Bisa batal sendiri <b>hanya sebelum</b> ada driver yang mengambil. Setelah itu pakai 🚩 Laporkan.</td></tr>
+    <tr><td>Bukti serah terima</td><td>Customer menerima <b>foto barang saat diserahkan</b> dari driver sebelum order selesai.</td></tr>
+    <tr><td>Chat dengan driver</td><td>Lewat bot (anonim). Nomor HP, username, dan link otomatis disembunyikan. Maks 20 pesan/menit.</td></tr>
+    <tr><td>Cek Driver</td><td>Customer bisa melihat jumlah driver siap &amp; sedang mengantar per area (tanpa lokasi driver).</td></tr>
+  </table>
+</section>
+
+<!-- 5 ------------------------------------------------------------------>
+<section id="driver">
+  <h2><span class="n">5</span>Aturan &amp; alur Driver</h2>
+
+  <h3>5.1 Pendaftaran (hanya oleh admin)</h3>
+  <div class="note warn"><b>Driver tidak bisa mendaftar sendiri di Telegram.</b> Admin mendaftarkan di dashboard → <b>Runner</b> → <b>Daftarkan driver baru</b>. Semua data wajib: nama lengkap (sesuai KTP), nomor Telegram, nomor HP, foto KTP, foto diri, area operasional, kendaraan (Motor/Lainnya), status (Menunggu verifikasi / Langsung terverifikasi).</div>
+  <div class="flow">
+    <div class="step amber"><div class="k">Admin</div><div class="t">Daftarkan driver</div><p>Isi semua data + unggah foto KTP &amp; foto diri (tersimpan terenkripsi).</p></div>
+    <div class="step amber"><div class="k">Admin</div><div class="t">Verifikasi</div><p>Cek foto vs nama → <b>Setujui</b> (butuh 2 foto) atau <b>Tolak + alasan</b>.</p></div>
+    <div class="step orange"><div class="k">Driver</div><div class="t">Tautkan Telegram</div><p>Bot → /start → <b>Saya Driver</b> → setujui syarat → bagikan kontak.</p></div>
+    <div class="step green"><div class="k">Hasil</div><div class="t">Akun aktif</div><p>Nomor cocok → akun tertaut. Nomor tak dikenal → “hubungi admin”.</p></div>
+  </div>
+  <p>Nomor yang dibagikan driver dicocokkan dengan <b>Nomor Telegram</b> atau <b>Nomor HP</b> yang diisi admin. Satu nomor hanya bisa tertaut ke satu akun Telegram. Bila foto KTP sama dengan driver lain, admin mendapat peringatan (indikasi akun ganda).</p>
+
+  <h3>5.2 Syarat driver bisa menerima tawaran order</h3>
+  <div class="grid g2">
+    <div class="card"><ul>
+      <li>✅ Akun aktif &amp; <b>terverifikasi</b> admin.</li>
+      <li>🟢 Sedang <b>ON DUTY</b>.</li>
+      <li>📦 Tidak sedang punya order aktif (1 driver = 1 order).</li>
+      <li>📨 Tidak sedang memegang tawaran lain.</li>
+    </ul></div>
+    <div class="card"><ul>
+      <li>📍 Lokasi terkirim dan masih segar (≤ 5 menit).</li>
+      <li>🗺️ Berada di dalam area order &amp; ditugaskan di area itu.</li>
+      <li>📏 Jarak ke titik ambil ≤ 1,5 km.</li>
+      <li>💵 Khusus <b>CASH</b>: deposit driver yang tersedia ≥ biaya platform order itu (maks Rp2.000). Order Saldo Deposit tidak butuh deposit.</li>
+    </ul></div>
+  </div>
+
+  <h3>5.3 Pembagian order (dispatch)</h3>
+  <ol class="steps orange">
+    <li>Sistem menawarkan order ke <b>satu</b> driver yang memenuhi syarat, bergiliran adil: driver yang <b>paling lama tidak mendapat tawaran</b> didahulukan.</li>
+    <li>Driver punya <b>60 detik</b> untuk <b>Terima</b> atau <b>Tolak</b>. Tidak menjawab = kedaluwarsa, lanjut ke driver berikutnya.</li>
+    <li>Saat <b>Terima</b>, syarat dicek ulang. Untuk order CASH, biaya platform order itu (Rp1.000–Rp2.000) langsung <b>ditahan</b> dari deposit driver. Bila gagal ditahan, order tidak bisa diambil.</li>
+    <li>Tidak ada driver sama sekali → status <span class="pill p-amber">Tidak ada driver</span>, dicari ulang tiap 60 detik, auto-batal setelah 30 menit (saldo yang ditahan dikembalikan).</li>
+  </ol>
+
+  <h3>5.4 Tugas driver dalam satu order</h3>
+  <div class="flow">
+    <div class="step orange"><div class="k">1</div><div class="t">Terima</div><p>Langsung bagikan <b>Live Location</b>.</p></div>
+    <div class="step orange"><div class="k">2</div><div class="t">Belanja</div><p>Kirim <b>foto struk + nominal</b> di warung.</p></div>
+    <div class="step orange"><div class="k">3</div><div class="t">Mulai Antar</div><p>Butuh live location aktif (≤ 90 detik) &amp; pembayaran beres.</p></div>
+    <div class="step orange"><div class="k">4</div><div class="t">📸 Foto serah terima</div><p><b>Wajib</b> kirim foto barang saat diserahkan. Foto diteruskan ke customer, lalu order selesai (≤ 150 m dari titik antar) atau customer konfirmasi diterima.</p></div>
+  </div>
+
+  <h3>5.5 Aturan driver</h3>
+  <ul>
+    <li>Wajib Live Location sejak menerima order sampai selesai (lihat <a href="#live">bagian 13</a>).</li>
+    <li><b>Wajib foto serah terima</b>: tombol <i>📸 Foto serah terima &amp; Selesai</i> meminta foto; order tidak bisa diselesaikan tanpa foto.</li>
+    <li>Tawaran order menampilkan <b>ongkos kamu</b> (jasa driver). Order CASH menyebut “potongan aplikasi” yang diambil dari deposit.</li>
+    <li>Komunikasi dengan customer <b>hanya lewat bot</b>; dilarang meminta/membagikan nomor HP.</li>
+    <li>Tidak bisa OFF DUTY selama masih punya order aktif.</li>
+    <li>Order <b>CASH</b>: driver menalangi belanja dengan uang sendiri, lalu menerima tunai dari customer.</li>
+    <li>Order <b>Saldo Deposit</b>: driver menalangi belanja, lalu dibayar platform ke saldo Pendapatan setelah selesai.</li>
+    <li>Pendapatan bisa ditarik atau dipindah ke deposit; deposit driver tidak bisa ditarik.</li>
+  </ul>
+</section>
+
+<!-- 6 ------------------------------------------------------------------>
+<section id="order">
+  <h2><span class="n">6</span>Perjalanan satu order (status)</h2>
+  <p class="lead">Status utama berjalan dari kiri ke kanan. Kotak kuning adalah cabang, kotak merah adalah akhir tanpa selesai.</p>
+  <div class="status-map">
+    <div class="st main"><span class="code">DISPATCHING</span><span class="lbl">Mencari driver</span>Order dibuat; saldo deposit ditahan (bila bayar saldo).</div>
+    <div class="st main"><span class="code">RUNNER_TO_STORE</span><span class="lbl">Menuju warung</span>Driver menerima; live location wajib.</div>
+    <div class="st main"><span class="code">SHOPPING_DONE</span><span class="lbl">Sudah belanja</span>Struk terkirim; pembayaran diproses.</div>
+    <div class="st main"><span class="code">ON_DELIVERY</span><span class="lbl">Sedang diantar</span>Customer melihat live location driver.</div>
+    <div class="st main"><span class="code">COMPLETED</span><span class="lbl">Selesai</span>Setelah foto serah terima; uang diselesaikan; customer diminta ulasan.</div>
+    <div class="st side"><span class="code">NO_RUNNER_AVAILABLE</span><span class="lbl">Tidak ada driver</span>Dicari ulang tiap 60 dtk, auto-batal 30 menit.</div>
+    <div class="st side"><span class="code">DISPUTED</span><span class="lbl">Sengketa</span>Customer menolak harga struk; admin meninjau.</div>
+    <div class="st end"><span class="code">CANCELLED</span><span class="lbl">Dibatalkan</span>Oleh customer (sebelum diambil), otomatis, atau admin.</div>
+    <div class="st end"><span class="code">REFUNDED</span><span class="lbl">Dikembalikan</span>Admin membatalkan &amp; mengembalikan uang yang sudah terpotong.</div>
+    <div class="st"><span class="code">needsReview</span><span class="lbl">Tanda tinjau</span>Bukan status; tanda bila ada kejanggalan. Dihapus admin lewat tombol “Tandai sudah ditinjau” (lihat <a href="#admin">bagian 15</a>).</div>
+  </div>
+</section>
+
+<!-- 7 ------------------------------------------------------------------>
+<section id="bayar-deposit">
+  <h2><span class="n">7</span>Pembayaran: Saldo Deposit</h2>
+  <p class="lead">Customer membayar dari saldo deposit di aplikasi. Driver menalangi belanja di warung, lalu dibayar ke saldo <b>Pendapatan</b> setelah order selesai.</p>
+
+  <h3>Rumus</h3>
+  <div class="grid g2">
+    <div class="card blue"><h4>Saat order dibuat — saldo customer DITAHAN</h4>
+      <p class="mono">estimasi belanja + ongkir</p>
+      <p>Persis sebesar estimasi total yang dilihat customer, <b>tanpa cadangan tambahan</b>.</p></div>
+    <div class="card green"><h4>Setelah struk — saldo customer DIPOTONG</h4>
+      <p class="mono">harga struk + ongkir</p>
+      <p>Struk lebih murah → sisa hold dilepas. Struk lebih mahal → <b>kekurangannya diambil dari sisa saldo</b>; bila saldo tidak cukup, customer diminta top-up dulu. Saat order selesai: Pendapatan driver <b>+ (harga struk + ongkos jasa)</b>; JustGO menyimpan <b>biaya platform</b>.</p></div>
+  </div>
+
+  <h3>Contoh: warung 1 km, estimasi Rp30.000, harga struk Rp32.000</h3>
+  <div class="grid g2">
+    <table>
+      <tr><th>Saat order dibuat (ditahan)</th><th class="num">Rupiah</th></tr>
+      <tr><td>Estimasi barang</td><td class="num">30.000</td></tr>
+      <tr><td>Ongkir (jasa 6.000 + platform 1.500)</td><td class="num">7.500</td></tr>
+      <tr class="total"><td>Saldo customer ditahan</td><td class="num">37.500</td></tr>
+    </table>
+    <table>
+      <tr><th>Setelah struk &amp; selesai</th><th class="num">Rupiah</th></tr>
+      <tr><td>Saldo customer dipotong (32.000 + 7.500)</td><td class="num">39.500</td></tr>
+      <tr><td>…dari hold 37.500 + sisa saldo bebas</td><td class="num">+2.000</td></tr>
+      <tr><td>Pendapatan driver (32.000 belanja + 6.000 jasa)</td><td class="num">+38.000</td></tr>
+      <tr><td>Driver keluar uang di warung</td><td class="num">−32.000</td></tr>
+      <tr class="total"><td>Untung bersih driver / JustGO</td><td class="num">6.000 / 1.500</td></tr>
+    </table>
+  </div>
+
+  <h3>Alur</h3>
+  <ol class="steps blue">
+    <li><span class="who c">Customer</span>Pesan dengan Saldo Deposit. Syarat: saldo ≥ Rp25.000 dan saldo tersedia ≥ estimasi total. Saldo sebesar estimasi total <b>ditahan</b>.</li>
+    <li><span class="who d">Driver</span>Menerima order, ke warung, membeli barang dengan uang sendiri, mengirim <b>foto struk + nominal</b>.</li>
+    <li><span class="who s">Sistem</span>Bila struk ≤ estimasi + toleransi (20%, min Rp5.000) → saldo customer langsung <b>dipotong</b> sesuai struk: sisa hold dilepas, atau kekurangannya diambil dari sisa saldo. Bila struk lebih mahal dari batas itu → customer diminta <b>Setuju / Tolak</b> dulu.</li>
+    <li><span class="who s">Sistem</span>Bila saldo customer tidak cukup untuk menutup kekurangan → customer diminta top-up lalu tekan <b>Coba lagi</b>. Driver diberi tahu: <b>jangan antar dulu</b> (tombol Mulai Antar terkunci sampai pembayaran beres).</li>
+    <li><span class="who d">Driver</span>Mulai Antar → sampai → <b>kirim foto serah terima</b> → Selesai.</li>
+    <li><span class="who s">Sistem</span>Saldo <b>Pendapatan</b> driver bertambah (harga struk + ongkos jasa). Biaya platform menjadi pendapatan JustGO.</li>
+  </ol>
+  <div class="note warn"><b>Harga struk melebihi batas toleransi</b> (contoh: estimasi 30.000, struk 40.000 &gt; 36.000): customer melihat total baru dan memilih. <b>Setuju</b> → dipotong sesuai struk. <b>Tolak</b> → order menjadi <span class="pill p-amber">Sengketa</span>, tiket dibuat, admin meninjau (bisa menyetujui harga atau membatalkan + refund).</div>
+</section>
+
+<!-- 8 ------------------------------------------------------------------>
+<section id="bayar-cash">
+  <h2><span class="n">8</span>Pembayaran: CASH</h2>
+  <p class="lead">Customer membayar <b>tunai langsung ke driver</b> saat barang tiba. Saldo customer tidak dipakai. Biaya platform JustGO diambil dari <b>deposit driver</b>.</p>
+
+  <h3>Syarat khusus CASH</h3>
+  <div class="grid g3">
+    <div class="card blue"><h4>Customer</h4><p>Nomor HP <b>terverifikasi</b> (dari tombol kontak) dan estimasi <b>maks Rp50.000</b>.</p></div>
+    <div class="card orange"><h4>Driver</h4><p>Deposit driver <b>tersedia</b> (saldo dikurangi yang sedang ditahan) minimal sebesar <b>biaya platform order itu</b> (maks Rp2.000). Kurang dari itu → wajib top-up dulu untuk dapat order CASH.</p></div>
+    <div class="card green"><h4>Saat driver menerima</h4><p>Biaya platform order itu <b>ditahan</b> dari deposit driver sampai order selesai (di bot: “potongan aplikasi”).</p></div>
+  </div>
+
+  <h3>Contoh: warung 1 km, estimasi Rp30.000, harga struk Rp32.000</h3>
+  <div class="grid g2">
+    <table>
+      <tr><th>Tunai dibayar customer ke driver</th><th class="num">Rupiah</th></tr>
+      <tr><td>Harga struk</td><td class="num">32.000</td></tr>
+      <tr><td>Ongkir (jasa 6.000 + platform 1.500)</td><td class="num">7.500</td></tr>
+      <tr class="total"><td>Total tunai</td><td class="num">39.500</td></tr>
+    </table>
+    <table>
+      <tr><th>Hitungan driver</th><th class="num">Rupiah</th></tr>
+      <tr><td>Terima tunai dari customer</td><td class="num">+39.500</td></tr>
+      <tr><td>Bayar belanja di warung</td><td class="num">−32.000</td></tr>
+      <tr><td>Potongan aplikasi dari deposit driver</td><td class="num">−1.500</td></tr>
+      <tr class="total"><td>Untung bersih driver</td><td class="num">6.000</td></tr>
+    </table>
+  </div>
+
+  <h3>Alur</h3>
+  <ol class="steps orange">
+    <li><span class="who c">Customer</span>Pesan dengan CASH (sistem cek nomor HP &amp; batas Rp50.000). Tidak ada saldo customer yang ditahan.</li>
+    <li><span class="who d">Driver</span>Terima order → <b>Rp1.500 ditahan</b> dari deposit driver.</li>
+    <li><span class="who d">Driver</span>Belanja dengan uang sendiri, kirim foto struk. Bot memberi tahu customer: “Siapkan tunai: Struk Rp32.000 + ongkir Rp7.500 = Rp39.500”. Bila struk melewati toleransi, customer harus menyetujui dulu (sama seperti metode deposit).</li>
+    <li><span class="who d">Driver</span>Antar, terima tunai <b>Rp39.500</b>, kirim <b>foto serah terima</b>.</li>
+    <li><span class="who s">Sistem</span>Rp1.500 yang ditahan <b>dipotong</b> dari deposit driver. Bila deposit ternyata kurang, order tetap selesai tapi ditandai &amp; tiket dibuat untuk ditagih admin.</li>
+  </ol>
+  <div class="note info">Bila deposit driver yang tersedia kurang dari biaya platform order CASH tersebut, driver <b>tidak mendapat tawaran CASH</b> sampai top-up deposit atau memindahkan saldo Pendapatan ke deposit. Order Saldo Deposit tetap bisa diterima.</div>
+</section>
+
+<!-- 9 ------------------------------------------------------------------>
+<section id="bandingkan">
+  <h2><span class="n">9</span>Deposit vs CASH: perbandingan</h2>
+  <table>
+    <tr><th></th><th>💳 Saldo Deposit</th><th>💵 CASH</th></tr>
+    <tr><td><b>Customer bayar</b></td><td>Dari saldo di aplikasi (top-up dulu)</td><td>Tunai ke driver saat barang tiba</td></tr>
+    <tr><td><b>Syarat customer</b></td><td>Saldo ≥ Rp25.000 &amp; cukup untuk hold</td><td>Nomor HP terverifikasi, estimasi ≤ Rp50.000</td></tr>
+    <tr><td><b>Syarat driver</b></td><td>Syarat umum saja (tanpa deposit)</td><td>+ Deposit tersedia ≥ biaya platform order itu (maks Rp2.000)</td></tr>
+    <tr><td><b>Yang ditahan saat order</b></td><td>Saldo customer: estimasi + ongkir</td><td>Deposit driver: biaya platform order itu</td></tr>
+    <tr><td><b>Kapan uang berpindah</b></td><td>Saldo customer dipotong setelah struk</td><td>Tunai saat serah terima</td></tr>
+    <tr><td><b>Driver dibayar lewat</b></td><td>Saldo Pendapatan (bisa ditarik)</td><td>Tunai dari customer</td></tr>
+    <tr><td><b>JustGO menerima biaya platform</b></td><td>Dari potongan saldo customer</td><td>Dari potongan deposit driver</td></tr>
+    <tr><td><b>Risiko utama &amp; pengaman</b></td><td>Struk lebih mahal → kekurangan dari sisa saldo / top-up, di atas toleransi wajib persetujuan customer</td><td>Customer tidak bayar → nomor terverifikasi + batas nominal</td></tr>
+  </table>
+</section>
+
+<!-- 10 ----------------------------------------------------------------->
+<section id="topup">
+  <h2><span class="n">10</span>Alur top-up saldo</h2>
+  <p class="lead">Berlaku untuk <b>Deposit Customer</b> dan <b>Deposit Driver</b>. Saldo Pendapatan driver tidak bisa di-top-up.</p>
+  <div class="flow">
+    <div class="step blue"><div class="k">User</div><div class="t">Pilih nominal</div><p>Rp25.000 – Rp1.000.000.</p></div>
+    <div class="step blue"><div class="k">Sistem</div><div class="t">Kode unik</div><p>Nominal + kode 1–299, mis. 50.000 → <b>50.137</b>.</p></div>
+    <div class="step blue"><div class="k">User</div><div class="t">Transfer tepat</div><p>Ke rekening/QRIS resmi JustGO, lalu kirim <b>foto bukti</b>.</p></div>
+    <div class="step amber"><div class="k">Admin</div><div class="t">Cocokkan mutasi</div><p>Cek nominal unik di mutasi bank → Setujui / Tolak.</p></div>
+    <div class="step green"><div class="k">Hasil</div><div class="t">Saldo masuk</div><p>Sebesar nominal + kode unik (mis. 50.137).</p></div>
+  </div>
+  <ul>
+    <li>Kode unik memudahkan admin mencocokkan transfer yang nominalnya sama.</li>
+    <li>Maksimal 3 top-up menunggu sekaligus per user.</li>
+    <li>Admin juga bisa menambah saldo manual (wajib catatan, mis. “tunai”), tercatat di audit log.</li>
+  </ul>
+</section>
+
+<!-- 11 ----------------------------------------------------------------->
+<section id="tarik">
+  <h2><span class="n">11</span>Alur penarikan pendapatan driver</h2>
+  <div class="flow">
+    <div class="step orange"><div class="k">Driver</div><div class="t">Ajukan</div><p>Saldo &amp; Deposit → Tarik → nominal, bank/e-wallet, nomor rekening.</p></div>
+    <div class="step orange"><div class="k">Sistem</div><div class="t">Tahan &amp; jadwalkan</div><p>Nominal ditahan dari Pendapatan; jadwal sesuai cutoff.</p></div>
+    <div class="step amber"><div class="k">Admin</div><div class="t">Transfer manual</div><p>Transfer jumlah bersih → tandai dibayar + nomor referensi.</p></div>
+    <div class="step green"><div class="k">Hasil</div><div class="t">Selesai</div><p>Saldo terpotong; driver dapat notifikasi.</p></div>
+  </div>
+  <div class="grid g2">
+    <table>
+      <tr><th>Aturan penarikan</th><th>Nilai</th></tr>
+      <tr><td>Minimal</td><td>Rp10.000</td></tr>
+      <tr><td>Penarikan aktif</td><td>Hanya 1 sekaligus</td></tr>
+      <tr><td>Diajukan sebelum 15.00 WIB</td><td>Diproses <b>hari yang sama</b></td></tr>
+      <tr><td>Diajukan 15.00 WIB ke atas</td><td>Diproses <b>besok</b></td></tr>
+      <tr><td>Ke BCA</td><td>Gratis</td></tr>
+      <tr><td>Ke bank lain / e-wallet</td><td>Biaya Rp2.500, dipotong dari nominal</td></tr>
+    </table>
+    <table>
+      <tr><th>Contoh: tarik Rp100.000 ke DANA</th><th class="num">Rupiah</th></tr>
+      <tr><td>Saldo Pendapatan berkurang</td><td class="num">100.000</td></tr>
+      <tr><td>Biaya transfer</td><td class="num">−2.500</td></tr>
+      <tr class="total"><td>Diterima driver</td><td class="num">97.500</td></tr>
+    </table>
+  </div>
+  <ul>
+    <li>Ditolak admin (wajib alasan) → nominal yang ditahan dikembalikan ke saldo Pendapatan.</li>
+    <li>Halaman penarikan di dashboard memberi tanda ⚠️ bila driver punya tiket terbuka/sengketa, supaya admin cek dulu sebelum mentransfer.</li>
+    <li>Admin mendapat pengingat di Telegram 1 jam sebelum cutoff.</li>
+  </ul>
+</section>
+
+<!-- 12 ----------------------------------------------------------------->
+<section id="batal">
+  <h2><span class="n">12</span>Batal, masalah, sengketa &amp; refund</h2>
+  <table>
+    <tr><th>Situasi</th><th>Siapa</th><th>Yang terjadi pada uang</th></tr>
+    <tr><td>Batal sebelum ada driver</td><td>Customer</td><td>Saldo yang ditahan dikembalikan penuh.</td></tr>
+    <tr><td>Tidak ada driver 30 menit</td><td>Sistem</td><td>Auto-batal, saldo yang ditahan dikembalikan, customer diberi tahu.</td></tr>
+    <tr><td>Sudah diambil driver, ada masalah</td><td>Customer / Driver</td><td>Tekan 🚩 <b>Laporkan</b> atau 📞 minta dihubungi → tiket ke admin. Customer tidak bisa batal sendiri.</td></tr>
+    <tr><td>Customer menolak harga struk</td><td>Customer → Admin</td><td>Status Sengketa. Admin menyetujui harga (lanjut) atau membatalkan.</td></tr>
+    <tr><td>Admin membatalkan order berjalan</td><td>Admin</td><td>Semua hold dilepas (customer &amp; deposit driver). Bila pilih <b>refund</b>, uang customer yang sudah terpotong dikembalikan ke saldo (status Dikembalikan).</td></tr>
+    <tr><td>Salah saldo / koreksi</td><td>Admin</td><td>Koreksi saldo = entri baru dengan alasan wajib; catatan lama tidak diubah.</td></tr>
+  </table>
+  <div class="note info">Uang <b>tunai</b> order CASH berada di luar sistem. Bila perlu pengembalian tunai, itu diselesaikan admin secara manual antara driver dan customer.</div>
+</section>
+
+<!-- 13 ----------------------------------------------------------------->
+<section id="live">
+  <h2><span class="n">13</span>Live location &amp; bukti</h2>
+  <p class="lead">Live location dari driver diteruskan bot ke customer selama order berjalan, dan menjadi bukti bila ada sengketa.</p>
+  <table>
+    <tr><th>Momen</th><th>Aturan</th></tr>
+    <tr><td>Setelah menerima order</td><td>Driver wajib bagikan Live Location. Belum aktif 3 menit → pengingat ke driver; 6 menit → alert ke admin.</td></tr>
+    <tr><td>Kirim struk</td><td>Bila tidak ada live location, atau posisi driver &gt; 150 m dari warung, struk tetap diterima tapi order <b>ditandai untuk ditinjau</b>.</td></tr>
+    <tr><td>Mulai Antar</td><td>Ditolak bila lokasi terakhir lebih tua dari 90 detik.</td></tr>
+    <tr><td>Selama antar</td><td>Lokasi berhenti &gt; 2 menit → pengingat ke driver; &gt; 5 menit → alert admin.</td></tr>
+    <tr><td>Serah terima</td><td>Driver <b>wajib</b> mengirim foto barang saat diserahkan; foto diteruskan ke customer dan tersimpan di detail order (dashboard).</td></tr>
+    <tr><td>Selesai</td><td>Setelah foto: driver ≤ 150 m dari titik antar (lokasi ≤ 5 menit) → langsung selesai. Bila tidak → customer ditanya “Sudah diterima?” dan order ditandai; selesai setelah customer konfirmasi (atau admin).</td></tr>
+    <tr><td>Privasi</td><td>Lokasi hanya dibagikan selama order aktif; titik lokasi dihapus setelah 30 hari.</td></tr>
+  </table>
+</section>
+
+<!-- 14 ----------------------------------------------------------------->
+<section id="pengaman">
+  <h2><span class="n">14</span>Pengaman anti-kerugian</h2>
+  <div class="grid g2">
+    <div class="card"><h4>💳 Uang</h4><ul>
+      <li>Order deposit menahan estimasi total; selisih struk diambil dari sisa saldo atau customer wajib top-up dulu.</li>
+      <li>Struk melewati toleransi harus disetujui customer; tombol Mulai Antar terkunci sampai pembayaran beres.</li>
+      <li>Foto serah terima wajib sebelum order selesai (bukti bila customer mengaku belum menerima).</li>
+      <li>Biaya platform order CASH ditahan dari deposit driver sejak menerima order.</li>
+      <li>CASH dibatasi Rp50.000 (dashboard → Tarif) dan wajib nomor HP terverifikasi.</li>
+      <li>Pendapatan driver baru masuk saat order selesai.</li>
+      <li>Saldo tidak bisa minus atau terpakai dua kali; rekonsiliasi otomatis tiap jam + alert.</li>
+    </ul></div>
+    <div class="card"><h4>🛡️ Akun &amp; proses</h4><ul>
+      <li>Driver hanya didaftarkan admin, dengan KTP &amp; foto diri terenkripsi; verifikasi butuh kedua foto.</li>
+      <li>Peringatan bila foto KTP sama dipakai dua akun.</li>
+      <li>Persetujuan uang (top-up, penarikan, verifikasi) <b>hanya di dashboard 2FA</b>, bukan tombol Telegram, supaya akun Telegram yang dibajak tidak bisa mencairkan uang.</li>
+      <li>Semua aksi admin tercatat di audit log.</li>
+      <li>Chat anonim; nomor/username/link disembunyikan.</li>
+      <li>Ulasan rendah &amp; kejanggalan lokasi langsung masuk antrean admin.</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 15 ----------------------------------------------------------------->
+<section id="admin">
+  <h2><span class="n">15</span>Tugas admin sehari-hari</h2>
+  <div class="grid g3">
+    <div class="card violet"><h4>☀️ Pagi (ringkasan jam 08.00)</h4><ul>
+      <li>Baca ringkasan harian di Telegram (atau ketik <code>/admin</code>).</li>
+      <li>Verifikasi driver yang menunggu.</li>
+      <li>Setujui top-up yang buktinya cocok dengan mutasi.</li>
+    </ul></div>
+    <div class="card violet"><h4>🕑 Sebelum 15.00</h4><ul>
+      <li>Pengingat cutoff datang jam 14.00.</li>
+      <li>Transfer penarikan yang jatuh tempo hari ini; cek tanda ⚠️ dulu.</li>
+      <li>Tandai dibayar + isi nomor referensi transfer.</li>
+    </ul></div>
+    <div class="card violet"><h4>🔁 Sepanjang hari</h4><ul>
+      <li>Tangani tiket (laporan, minta dihubungi, sengketa harga).</li>
+      <li>Tinjau order bertanda “perlu ditinjau” (lihat di bawah).</li>
+      <li>Baca ulasan rendah dan tindak lanjuti driver.</li>
+    </ul></div>
+  </div>
+  <h3>Menghapus tanda “perlu ditinjau”</h3>
+  <table>
+    <tr><th>Kenapa order ditandai</th><th>Cara menghapus tandanya</th></tr>
+    <tr><td>Tidak ada live location / posisi driver &gt; 150 m dari warung saat kirim struk</td><td>Cek struk &amp; jejak lokasi di detail order → tombol <b>Tandai sudah ditinjau</b> (boleh isi catatan).</td></tr>
+    <tr><td>Selesai ditekan jauh dari titik antar</td><td><b>Hilang otomatis</b> saat customer menekan “Sudah diterima”. Bila tidak, cek foto serah terima → <b>Tandai sudah ditinjau</b>.</td></tr>
+    <tr><td>Biaya platform CASH gagal dipotong (deposit driver kurang)</td><td>Tagih driver (minta top-up / koreksi saldo) → <b>Tandai sudah ditinjau</b>.</td></tr>
+    <tr><td>Customer menolak harga struk (Sengketa)</td><td>Tidak lewat tombol tinjau: pilih <b>Setujui harga</b> (order lanjut) atau <b>Batalkan</b> (+ refund).</td></tr>
+  </table>
+  <p>Tombol ada di halaman <b>detail order</b> di kotak kuning “Perlu ditinjau”. Tindakan ini tercatat di audit log. Halaman Dashboard, Order, Top-up, Penarikan, dan Tiket <b>diperbarui otomatis tiap 15 detik</b> (sakelar <i>Auto</i> + tombol perbarui di kanan atas).</p>
+  <div class="note ok">Akun Telegram admin ditentukan di <code>ADMIN_TELEGRAM_CHAT_IDS</code> (kirim <code>/myid</code> ke bot untuk melihat angkanya). Akun ini hanya menerima notifikasi; semua keputusan tetap di dashboard.</div>
+</section>
+
+<footer>
+  JustGO · Dokumen ini merangkum perilaku aplikasi saat ini (nilai default konfigurasi). Bila angka di <code>.env</code> diubah, angka di dokumen ini perlu disesuaikan.
+</footer>
+
+</div>
+</body>
+</html>

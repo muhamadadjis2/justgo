@@ -1,0 +1,26 @@
+# TLS otomatis (Let's Encrypt). Hanya rute yang dibutuhkan yang diteruskan ke API.
+{
+	email {$ACME_EMAIL:admin@localhost}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+
+	@allowed path /webhooks/telegram /admin /admin/* /healthz
+	handle @allowed {
+		request_body {
+			max_size 1MB
+		}
+		reverse_proxy api:3000
+	}
+
+	handle {
+		respond "Not found" 404
+	}
+}

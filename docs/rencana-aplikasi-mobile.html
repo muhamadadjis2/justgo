@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JustGO · Rencana Aplikasi Mobile</title>
+<style>
+  :root{
+    --navy:#0b1220;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--bg:#f8fafc;
+    --green:#22c55e;--green-d:#15803d;--orange:#f97316;--orange-d:#c2410c;--blue:#3b82f6;--violet:#7c3aed;--amber:#f59e0b;--rose:#e11d48;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.6}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px 80px}
+  header.hero{background:radial-gradient(1200px 400px at 80% -10%,#f9731633,transparent),linear-gradient(135deg,#0b1220,#13213d);color:#fff;padding:56px 0 64px}
+  header.hero .wrap{padding-bottom:0}
+  .brand{font-weight:900;font-size:15px;letter-spacing:.3px}.brand .j{color:#4ade80}.brand .g{color:#fb923c}
+  h1{font-size:clamp(28px,4vw,44px);line-height:1.15;margin:14px 0 12px}
+  .hero p{color:#cbd5e1;max-width:760px;margin:0}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+  .chip{font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;background:#ffffff14;border:1px solid #ffffff26}
+  nav.toc{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px 22px;margin:-34px 0 28px;position:relative;box-shadow:0 10px 30px #0f172a12}
+  nav.toc ol{columns:3;column-gap:28px;margin:6px 0 0;padding-left:20px;font-size:14px}
+  nav.toc a{color:var(--ink);text-decoration:none}nav.toc a:hover{color:var(--orange-d)}
+  section{background:#fff;border:1px solid var(--line);border-radius:20px;padding:28px;margin:22px 0}
+  h2{margin:0 0 6px;font-size:24px;display:flex;align-items:center;gap:10px}
+  h2 .n{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:10px;background:var(--navy);color:#fff;font-size:15px}
+  h3{margin:22px 0 8px;font-size:17px}
+  .lead{color:var(--muted);margin-top:0}
+  .grid{display:grid;gap:16px}.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+  .card{border:1px solid var(--line);border-radius:16px;padding:16px 18px;background:#fff}
+  .card h4{margin:0 0 6px;font-size:15px}.card p,.card li{font-size:14px}.card ul{margin:6px 0 0;padding-left:18px}
+  .card.green{border-top:4px solid var(--green)}.card.orange{border-top:4px solid var(--orange)}.card.blue{border-top:4px solid var(--blue)}.card.violet{border-top:4px solid var(--violet)}.card.amber{border-top:4px solid var(--amber)}.card.rose{border-top:4px solid var(--rose)}
+  table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#f1f5f9;font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:#475569}
+  code{background:#f1f5f9;border-radius:6px;padding:1px 6px;font-size:12.5px}
+  .note{border-radius:14px;padding:12px 16px;font-size:14px;margin:14px 0}
+  .note.info{background:#eff6ff;border:1px solid #bfdbfe}.note.warn{background:#fffbeb;border:1px solid #fde68a}.note.ok{background:#f0fdf4;border:1px solid #bbf7d0}
+  .pill{display:inline-block;font-size:11px;font-weight:800;padding:2px 9px;border-radius:999px}
+  .p-green{background:#dcfce7;color:#166534}.p-amber{background:#fef3c7;color:#92400e}.p-blue{background:#dbeafe;color:#1e40af}.p-violet{background:#ede9fe;color:#5b21b6}.p-rose{background:#ffe4e6;color:#9f1239}
+  /* arsitektur */
+  .arch{display:grid;grid-template-columns:1fr 60px 1.3fr 60px 1fr;align-items:center;gap:0;margin-top:10px}
+  .arch .col{display:flex;flex-direction:column;gap:10px}
+  .box{border-radius:14px;padding:12px 14px;font-size:13px;border:1px solid var(--line);background:#fff}
+  .box b{display:block;font-size:14px}
+  .box.app{background:#fff7ed;border-color:#fed7aa}.box.tg{background:#f1f5f9}.box.core{background:#0b1220;color:#e2e8f0;border-color:#0b1220}
+  .box.core b{color:#fff}.box.svc{background:#f0fdf4;border-color:#bbf7d0}
+  .arrow{text-align:center;color:#94a3b8;font-size:26px}
+  /* roadmap */
+  .road{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:12px}
+  .phase{border-radius:16px;padding:14px;border:1px solid var(--line);position:relative;background:#fff}
+  .phase .k{font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+  .phase .t{font-weight:800;margin:2px 0 6px}
+  .phase ul{margin:0;padding-left:16px;font-size:13px}
+  .phase .dur{position:absolute;top:12px;right:12px}
+  .phase.p0{border-top:4px solid #94a3b8}.phase.p1{border-top:4px solid var(--orange)}.phase.p2{border-top:4px solid var(--blue)}.phase.p3{border-top:4px solid var(--violet)}.phase.p4{border-top:4px solid var(--green)}
+  /* ======== MOCKUP PONSEL ======== */
+  .screens{display:flex;flex-wrap:wrap;gap:26px;justify-content:center;margin-top:16px}
+  .shot{display:flex;flex-direction:column;align-items:center;gap:10px;width:272px}
+  .cap{font-size:13px;text-align:center;color:var(--muted)}.cap b{color:var(--ink);display:block}
+  .phone{width:272px;height:560px;border-radius:38px;background:#0b1220;padding:9px;box-shadow:0 18px 40px #0f172a33}
+  .scr{width:100%;height:100%;border-radius:30px;overflow:hidden;background:#f8fafc;position:relative;display:flex;flex-direction:column;font-size:12px}
+  .sb{height:26px;display:flex;justify-content:space-between;align-items:center;padding:0 18px;font-size:10.5px;font-weight:700;flex-shrink:0}
+  .notch{position:absolute;top:6px;left:50%;transform:translateX(-50%);width:78px;height:18px;border-radius:12px;background:#0b1220;z-index:5}
+  .ah{padding:6px 14px 10px;flex-shrink:0}
+  .ah .t{font-size:16px;font-weight:800}.ah .s{font-size:11px;color:var(--muted)}
+  .body{flex:1;overflow:hidden;padding:0 12px;display:flex;flex-direction:column;gap:9px}
+  .tab{height:54px;border-top:1px solid var(--line);background:#fff;display:flex;justify-content:space-around;align-items:center;flex-shrink:0;font-size:9.5px;color:#94a3b8;font-weight:700}
+  .tab span{display:flex;flex-direction:column;align-items:center;gap:2px}.tab i{font-style:normal;font-size:17px}.tab .on{color:var(--orange-d)}
+  .tile{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .mut{color:var(--muted)}.sm{font-size:10.5px}.b{font-weight:800}.big{font-size:20px;font-weight:900}
+  .btn{display:block;text-align:center;border-radius:12px;padding:10px;font-weight:800;font-size:12.5px}
+  .btn.pri{background:var(--orange);color:#fff}.btn.grn{background:var(--green);color:#fff}.btn.gh{background:#fff;border:1px solid var(--line)}.btn.dark{background:#0b1220;color:#fff}
+  .inp{background:#fff;border:1px solid var(--line);border-radius:11px;padding:8px 10px;font-size:11.5px}
+  .inp .l{font-size:9.5px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.3px}
+  .map{border-radius:14px;position:relative;overflow:hidden;background:
+    linear-gradient(90deg,transparent 46%,#ffffff 46%,#ffffff 50%,transparent 50%),
+    linear-gradient(0deg,transparent 30%,#ffffff 30%,#ffffff 34%,transparent 34%),
+    linear-gradient(35deg,transparent 60%,#ffffffcc 60%,#ffffffcc 63%,transparent 63%),
+    #dfe9d8}
+  .map.dark{background:
+    linear-gradient(90deg,transparent 46%,#334155 46%,#334155 50%,transparent 50%),
+    linear-gradient(0deg,transparent 30%,#334155 30%,#334155 34%,transparent 34%),
+    #1e293b}
+  .pin{position:absolute;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;box-shadow:0 3px 8px #0003;border:2px solid #fff}
+  .pin.s{background:var(--violet)}.pin.d{background:var(--green)}.pin.r{background:var(--orange)}
+  .route{position:absolute;border-top:3px dashed var(--orange);transform-origin:left center}
+  .steps{display:flex;gap:4px}.steps div{flex:1;height:5px;border-radius:9px;background:#e2e8f0}.steps .on{background:var(--green)}
+  .bubble{max-width:78%;padding:7px 10px;border-radius:13px;font-size:11.5px}
+  .bubble.me{align-self:flex-end;background:var(--orange);color:#fff;border-bottom-right-radius:4px}
+  .bubble.them{align-self:flex-start;background:#fff;border:1px solid var(--line);border-bottom-left-radius:4px}
+  .qr{display:flex;gap:5px;flex-wrap:wrap}.qr span{font-size:10px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 8px}
+  .toggle{width:44px;height:24px;border-radius:99px;background:var(--green);position:relative}.toggle:after{content:"";position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff}
+  .ring{width:72px;height:72px;border-radius:50%;background:conic-gradient(var(--orange) 0 70%,#fde3cf 70%);display:flex;align-items:center;justify-content:center}
+  .ring div{width:56px;height:56px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:17px;line-height:1}
+  .ring small{font-size:8px;color:var(--muted);font-weight:700}
+  .stars{color:var(--amber);font-size:22px;letter-spacing:3px;text-align:center}
+  .cam{flex:1;border-radius:16px;background:linear-gradient(160deg,#334155,#0f172a);position:relative;display:flex;align-items:center;justify-content:center;color:#cbd5e1}
+  .cam .frame{position:absolute;inset:26px 22px 70px;border:2px dashed #ffffff66;border-radius:14px}
+  .shutter{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);width:50px;height:50px;border-radius:50%;background:#fff;border:5px solid #ffffff55;background-clip:padding-box}
+  .gtitle{font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.6px;margin:26px 0 0;text-align:center}
+  .gtitle.c{color:var(--blue)}.gtitle.d{color:var(--orange-d)}
+  footer{color:var(--muted);font-size:13px;text-align:center;margin-top:30px}
+  @media (max-width:900px){.g2,.g3,.g4,.road{grid-template-columns:1fr}.arch{grid-template-columns:1fr}.arch .arrow{transform:rotate(90deg)}nav.toc ol{columns:1}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="brand"><span class="j">Just</span><span class="g">GO</span> · Rencana Pengembangan</div>
+    <h1>Dari bot Telegram ke aplikasi mobile JustGO</h1>
+    <p>Dokumen perencanaan: alasan pindah, arsitektur, teknologi, fase pengerjaan, keamanan, risiko, dan desain UI layar utama untuk aplikasi <b>Customer</b> dan aplikasi <b>Driver</b>. Backend yang sudah ada tetap dipakai; aplikasi mobile menjadi “saluran” baru di samping Telegram.</p>
+    <div class="chips"><span class="chip">📱 Android dulu, iOS menyusul</span><span class="chip">🧩 Backend sekarang dipakai ulang</span><span class="chip">🔁 Telegram tetap jalan saat transisi</span><span class="chip">🗺️ Multi-area (UPI = area uji)</span></div>
+  </div>
+</header>
+
+<div class="wrap">
+<nav class="toc">
+  <b>Isi</b>
+  <ol>
+    <li><a href="#kenapa">Kenapa pindah ke aplikasi</a></li>
+    <li><a href="#keputusan">Keputusan utama</a></li>
+    <li><a href="#arsitektur">Arsitektur</a></li>
+    <li><a href="#teknologi">Teknologi yang dipakai</a></li>
+    <li><a href="#fitur">Fitur per aplikasi</a></li>
+    <li><a href="#ui-customer">Desain UI · Customer</a></li>
+    <li><a href="#ui-driver">Desain UI · Driver</a></li>
+    <li><a href="#api">Rancangan API</a></li>
+    <li><a href="#roadmap">Fase pengerjaan</a></li>
+    <li><a href="#migrasi">Migrasi dari Telegram</a></li>
+    <li><a href="#keamanan">Keamanan</a></li>
+    <li><a href="#risiko">Risiko &amp; biaya</a></li>
+  </ol>
+</nav>
+
+<!-- 1 -->
+<section id="kenapa">
+  <h2><span class="n">1</span>Kenapa pindah ke aplikasi</h2>
+  <p class="lead">Telegram bagus untuk uji coba cepat, tapi beberapa batasannya mulai terasa di operasional.</p>
+  <table>
+    <tr><th>Masalah di Telegram</th><th>Di aplikasi mobile</th></tr>
+    <tr><td>Teks &amp; tombol menumpuk; satu pesan tidak bisa punya tombol inline dan keyboard sekaligus.</td><td>Layar khusus per langkah (form, peta, status), tidak ada riwayat chat yang menumpuk.</td></tr>
+    <tr><td>Pilih lokasi warung &amp; titik antar lewat 📎 → Lokasi, membingungkan pengguna baru.</td><td>Peta dengan pin yang bisa digeser + pencarian tempat; ongkir langsung terlihat saat pin dipindah.</td></tr>
+    <tr><td>Live location bergantung pada driver yang ingat membagikan (dan bisa berhenti sendiri).</td><td>Lokasi driver dikirim otomatis oleh aplikasi selama ON DUTY / order aktif (foreground service).</td></tr>
+    <tr><td>Foto struk &amp; serah terima tersimpan sebagai file Telegram (bergantung server Telegram).</td><td>Foto diunggah ke penyimpanan JustGO sendiri (private, terenkripsi saat disimpan).</td></tr>
+    <tr><td>Merek terbatas (avatar bot), tidak ada di Play Store.</td><td>Ikon &amp; nama JustGO di Play Store / App Store, notifikasi bermerek.</td></tr>
+    <tr><td>Top-up diverifikasi manual dari foto bukti.</td><td>Bisa disambung payment gateway (QRIS dinamis / VA) → saldo masuk otomatis.</td></tr>
+  </table>
+</section>
+
+<!-- 2 -->
+<section id="keputusan">
+  <h2><span class="n">2</span>Keputusan utama (rekomendasi)</h2>
+  <div class="grid g3">
+    <div class="card orange"><h4>Dua aplikasi, satu kode</h4><p><b>JustGO</b> (customer) dan <b>JustGO Driver</b>. Izin driver (lokasi latar belakang, kamera) berbeda jauh dari customer; dipisah supaya review Play Store lebih mudah dan aplikasi customer tetap ringan. Keduanya di satu monorepo dan berbagi komponen.</p></div>
+    <div class="card blue"><h4>React Native + Expo (TypeScript)</h4><p>Bahasa sama dengan backend (TypeScript), validasi <code>zod</code> bisa dipakai bersama, satu kode untuk Android &amp; iOS, update kecil bisa lewat OTA (EAS Update) tanpa menunggu review store.</p></div>
+    <div class="card green"><h4>Backend tetap modular monolith</h4><p>Logika bisnis di <code>src/core</code> sudah tidak bergantung Telegram. Cukup tambah saluran baru <code>src/channels/app</code> (REST + realtime) dan notifier push. Tidak perlu pecah jadi microservice.</p></div>
+    <div class="card violet"><h4>Android dulu</h4><p>Mayoritas pengguna (mahasiswa &amp; driver) memakai Android. iOS menyusul setelah alur stabil (butuh akun Apple Developer &amp; aturan lokasi latar belakang lebih ketat).</p></div>
+    <div class="card amber"><h4>Login nomor HP + OTP</h4><p>Nomor HP sudah jadi identitas di sistem sekarang, jadi akun Telegram lama tersambung otomatis lewat nomor yang sama. Saldo &amp; riwayat tidak hilang.</p></div>
+    <div class="card rose"><h4>Telegram tidak langsung dimatikan</h4><p>Berjalan berdampingan selama transisi, lalu jadi notifikasi admin saja. Pengguna yang belum pasang aplikasi tetap bisa pesan.</p></div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section id="arsitektur">
+  <h2><span class="n">3</span>Arsitektur</h2>
+  <p class="lead">Aplikasi mobile hanyalah saluran baru. Aturan uang, dispatch, dan status order tetap satu sumber di backend.</p>
+  <div class="arch">
+    <div class="col">
+      <div class="box app"><b>📱 JustGO (Customer)</b>Pesan, lacak, chat, saldo, ulasan</div>
+      <div class="box app"><b>🛵 JustGO Driver</b>Tawaran, GPS otomatis, struk, foto serah terima</div>
+      <div class="box tg"><b>💬 Bot Telegram</b>Tetap jalan saat transisi</div>
+      <div class="box tg"><b>🖥️ Dashboard admin</b>Sudah ada (web, 2FA)</div>
+    </div>
+    <div class="arrow">➜</div>
+    <div class="col">
+      <div class="box core"><b>Backend JustGO (Fastify, Node 24)</b>
+        <div style="margin-top:6px;font-size:12px;opacity:.9">
+          <code style="background:#ffffff1a;color:#fff">/api/v1</code> REST (JSON, OpenAPI) &nbsp;·&nbsp; WebSocket realtime<br>
+          <code style="background:#ffffff1a;color:#fff">src/core</code>: order, dispatch, wallet/ledger, pricing, tracking, ratings, payouts<br>
+          Notifier: Telegram + <b>Push (FCM)</b> + realtime<br>
+          Worker: dispatch ulang, auto-batal, rekonsiliasi, ringkasan harian
+        </div></div>
+    </div>
+    <div class="arrow">➜</div>
+    <div class="col">
+      <div class="box svc"><b>🗄️ MySQL 8.4</b>Data &amp; ledger (sudah ada)</div>
+      <div class="box svc"><b>🖼️ Object storage</b>Foto struk, serah terima, KTP (S3-compatible, private)</div>
+      <div class="box svc"><b>🔔 Firebase Cloud Messaging</b>Push ke Android &amp; iOS</div>
+      <div class="box svc"><b>📩 Provider OTP</b>SMS / WhatsApp</div>
+      <div class="box svc"><b>💳 Payment gateway</b>(fase lanjut) QRIS dinamis / VA</div>
+    </div>
+  </div>
+  <div class="note info"><b>Perubahan backend yang dibutuhkan:</b> (1) lapisan API <code>/api/v1</code> dengan token login; (2) <code>PushNotifier</code> yang mengimplementasikan interface notifier yang sama dengan Telegram; (3) penyimpanan foto sendiri menggantikan <code>file_id</code> Telegram; (4) endpoint lokasi driver (ping GPS) yang masuk ke modul tracking yang sudah ada; (5) kanal realtime (WebSocket) untuk status order, chat, dan posisi driver. Redis baru ditambah bila koneksi realtime sudah banyak (lebih dari satu instance API).</div>
+</section>
+
+<!-- 4 -->
+<section id="teknologi">
+  <h2><span class="n">4</span>Teknologi yang dipakai</h2>
+  <table>
+    <tr><th>Kebutuhan</th><th>Pilihan</th><th>Catatan</th></tr>
+    <tr><td>Framework aplikasi</td><td>React Native + Expo (SDK terbaru), TypeScript</td><td>Build lewat EAS; OTA update untuk perbaikan kecil.</td></tr>
+    <tr><td>Navigasi &amp; state</td><td>Expo Router, TanStack Query</td><td>Cache data server, retry otomatis saat sinyal lemah.</td></tr>
+    <tr><td>Peta</td><td>MapLibre + tile OpenStreetMap (atau Google Maps SDK)</td><td>MapLibre tanpa biaya per-load; pertimbangkan Google Maps bila butuh pencarian tempat yang lengkap.</td></tr>
+    <tr><td>Lokasi driver</td><td><code>expo-location</code> + <code>expo-task-manager</code> (background)</td><td>Android: foreground service dengan notifikasi “JustGO Driver aktif”. Kirim tiap ±10–15 dtk saat order, ±60 dtk saat standby.</td></tr>
+    <tr><td>Kamera &amp; foto</td><td><code>expo-camera</code> / <code>expo-image-picker</code> + kompres</td><td>Foto struk &amp; serah terima diambil langsung dari kamera (bukan galeri) untuk mengurangi kecurangan.</td></tr>
+    <tr><td>Push</td><td>Firebase Cloud Messaging via <code>expo-notifications</code></td><td>Tawaran order driver = notifikasi prioritas tinggi + suara.</td></tr>
+    <tr><td>Realtime</td><td>WebSocket (<code>@fastify/websocket</code>)</td><td>Fallback ke polling bila koneksi putus.</td></tr>
+    <tr><td>Penyimpanan token</td><td><code>expo-secure-store</code> (Keychain / Keystore)</td><td>Tidak pernah di AsyncStorage biasa.</td></tr>
+    <tr><td>Monitoring</td><td>Sentry (crash) + log backend</td><td>Lihat error di HP pengguna tanpa minta screenshot.</td></tr>
+  </table>
+</section>
+
+<!-- 5 -->
+<section id="fitur">
+  <h2><span class="n">5</span>Fitur per aplikasi</h2>
+  <div class="grid g2">
+    <div class="card blue"><h4>📱 JustGO (Customer)</h4><ul>
+      <li>Login nomor HP + OTP; akun Telegram lama tersambung otomatis.</li>
+      <li>Beranda: driver siap per area, saldo, tombol <b>Titip sekarang</b>.</li>
+      <li>Buat pesanan: barang, warung (cari / pin di peta), estimasi, titik antar (pin), patokan.</li>
+      <li><b>Ongkir langsung dihitung</b> saat pin digeser (Belanja + Ongkir = Total).</li>
+      <li>Bayar: saldo atau CASH.</li>
+      <li>Lacak order: peta live driver, status bertahap, perkiraan tiba.</li>
+      <li>Chat anonim + balasan cepat; persetujuan harga struk.</li>
+      <li>Lihat foto struk &amp; foto serah terima.</li>
+      <li>Ulasan driver &amp; aplikasi; riwayat pesanan; saldo &amp; top-up.</li>
+      <li>Laporkan masalah / minta admin hubungi.</li>
+    </ul></div>
+    <div class="card orange"><h4>🛵 JustGO Driver</h4><ul>
+      <li>Login nomor HP + OTP (akun tetap dibuat admin di dashboard).</li>
+      <li>Sakelar <b>ON/OFF DUTY</b>; lokasi terkirim otomatis.</li>
+      <li>Tawaran order layar penuh + hitung mundur 60 detik + suara.</li>
+      <li>Order aktif bertahap: ke warung → foto struk → mulai antar → <b>foto serah terima</b> → selesai.</li>
+      <li>Navigasi ke warung / titik antar (buka Google Maps).</li>
+      <li>Chat anonim dengan customer.</li>
+      <li>Saldo: deposit, pendapatan, riwayat, tarik dana, top-up deposit.</li>
+      <li>Status verifikasi &amp; pemberitahuan dari admin.</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 6 UI CUSTOMER -->
+<section id="ui-customer">
+  <h2><span class="n">6</span>Desain UI · Aplikasi Customer</h2>
+  <p class="lead">Arah visual: bersih &amp; terang, aksen <b style="color:var(--orange-d)">oranye</b> untuk aksi utama, <b style="color:var(--green-d)">hijau</b> untuk status berhasil, sesuai logo JustGO. Teks pendek, satu tujuan per layar.</p>
+  <div class="gtitle c">Alur utama customer</div>
+  <div class="screens">
+
+    <!-- C1 Beranda -->
+    <div class="shot"><div class="phone"><div class="scr"><div class="notch"></div>
+      <div class="sb"><span>09:41</span><span>●●● 🔋</span></div>
+      <div class="ah"><div class="s">Halo, Rina 👋</div><div class="t">Mau titip apa hari ini?</div></div>
+      <div class="body">
+        <div class="tile" style="background:linear-gradient(135deg,#0b1220,#1e3a8a);color:#fff;border:0">
+          <div class="sm" style="opacity:.8">Saldo JustGO</div><div class="big">Rp84.500</div>
+          <div class="row" style="margin-top:6px"><span class="sm" style="opacity:.8">Ditahan Rp0</span><span class="pill" style="background:#ffffff22;color:#fff">+ Top-up</span></div>
+        </div>
+        <div class="tile row"><div><div class="b">🟢 6 driver siap</div><div class="sm mut">Area Kampus UPI · 2 sedang antar</div></div><span class="sm b" style="color:var(--orange-d)">Lihat</span></div>
+        <span class="btn pri">🛒 Titip sekarang</span>
+        <div class="b" style="margin-top:2px">Pesan lagi</div>
+        <div class="tile row"><div><div class="b">Ayam geprek lv 3 ×2</div><div class="sm mut">Geprek Bensu · ongkir Rp7.500</div></div><span class="pill p-blue">Ulang</span></div>
+        <div class="tile row"><div><div class="b">Es kopi susu</div><div class="sm mut">Kopi Tuku · ongkir Rp5.000</div></div><span class="pill p-blue">Ulang</span></div>
+      </div>
+      <div class="tab"><span class="on"><i>🏠</i>Beranda</span><span><i>📦</i>Pesanan</span><span><i>💳</i>Saldo</span><span><i>👤</i>Akun</span></div>
+    </div></div><div class="cap"><b>C1 · Beranda</b>Saldo, ketersediaan driver, pesan ulang 1 ketukan.</div></div>
+
+    <!-- C2 Buat pesanan -->
+    <div class="shot"><div class="phone"><div class="scr"><div class="notch"></div>
+      <div class="sb"><span>09:42</span><span>●●● 🔋</span></div>
+      <div class="ah"><div class="s">Langkah 1 dari 2</div><div class="t">Detail titipan</div></div>
+      <div class="body">
+        <div class="inp"><div class="l">Barang</div>Nasi ayam geprek 2 porsi, level 3</div>
+        <div class="inp"><div class="l">Beli di</div>🏪 Geprek Bensu Gegerkalong <span class="mut sm">· 1,0 km</span></div>
+        <div class="map" style="height:120px">
+          <div class="pin s" style="left:30px;top:22px">🏪</div>
+          <div class="route" style="left:50px;top:40px;width:150px;transform:rotate(22deg)"></div>
+          <div class="pin d" style="left:190px;top:78px">📍</div>
+          <span class="pill" style="position:absolute;right:8px;top:8px;background:#fff">Geser pin</span>
+        </div>
+        <div class="inp"><div class="l">Antar ke</div>📍 Gedung FPMIPA A · <span class="mut">lobi depan lift</span></div>
+        <div class="inp"><div class="l">Perkiraan harga barang</div><div class="row"><b>Rp30.000</b><span class="qr"><span>15rb</span><span>25rb</span><span>50rb</span></span></div></div>
+        <div class="tile row" style="background:#fff7ed;border-color:#fed7aa"><div><div class="sm mut">Belanja ±30.000 + ongkir 7.500</div><div class="b">Total ±Rp37.500</div></div><span class="sm mut">±1,3 km</span></div>
+      </div>
+      <div style="padding:10px 12px 14px"><span class="btn pri">Lanjut ke pembayaran</span></div>
+    </div></div><div class="cap"><b>C2 · Buat pesanan</b>Satu layar, peta + ongkir langsung terhitung.</div></div>
+
+    <!-- C3 Bayar -->
+    <div class="shot"><div class="phone"><div class="scr"><div class="notch"></div>
+      <div class="sb"><span>09:43</span><span>●●● 🔋</span></div>
+      <div class="ah"><div class="s">Langkah 2 dari 2</div><div class="t">Pembayaran</div></div>
+      <div class="body">
+        <div class="tile" style="border:2px solid var(--orange)"><div class="row"><div class="b">💳 Saldo JustGO</div><span class="pill p-green">Dipilih</span></div><div class="sm mut">Tersedia Rp84.500 · ditahan Rp37.500 dulu, dipotong sesuai struk</div></div>
+        <div class="tile"><div class="b">💵 Tunai saat barang tiba</div><div class="sm mut">Maks belanja Rp150.000</div></div>
+        <div class="tile">
+          <div class="row sm"><span class="mut">Belanja (perkiraan)</span><span>Rp30.000</span></div>
+          <div class="row sm"><span class="mut">Ongkir</span><span>Rp7.500</span></div>
+          <div class="row" style="margin-top:6px;border-top:1px dashed var(--line);padding-top:6px"><span class="b">Total perkiraan</span><span class="b">Rp37.500</span></div>
+          <div class="sm mut" style="margin-top:4px">Harga akhir mengikuti struk. Bila lebih mahal, selisih diambil dari saldo.</div>
+        </div>
+        <div class="inp"><div class="l">Catatan untuk driver (opsional)</div>Sambalnya dipisah ya</div>
+      </div>
+      <div style="padding:10px 12px 14px"><span class="btn pri">✅ Pesan sekarang · Rp37.500</span></div>
+    </div></div><div class="cap"><b>C3 · Pembayaran</b>Ongkir satu angka; tanpa rincian biaya platform.</div></div>
+
+    <!-- C4 Lacak -->
+    <div class="shot"><div class="phone"><div class="scr"><div class="notch"></div>
+      <div class="map" style="position:absolute;inset:0;border-radius:0">
+        <div class="pin s" style="left:40px;top:120px">🏪</div>
+        <div class="route" style="left:60px;top:140px;width:170px;transform:rotate(28deg)"></div>
+        <div class="pin r" style="left:120px;top:170px;width:32px;height:32px">🛵</div>
+        <div class="pin d" style="left:200px;top:220px">📍</div>
+      </div>
+      <div class="sb" style="position:relative;z-index:2"><span>09:58</span><span>●●● 🔋</span></div>
+      <div style="margin-top:auto;position:relative;z-index:2;background:#fff;border-radius:22px 22px 0 0;padding:12px 14px 14px;box-shadow:0 -8px 24px #0002;display:flex;flex-direction:column;gap:8px">
+        <div style="width:36px;height:4px;border-radius:9px;background:#cbd5e1;align-self:center"></div>
+        <div class="row"><div><div class="b" style="font-size:15px">Sedang diantar</div><div class="sm mut">Tiba ±6 menit · #DEP-K7Q2M</div></div><span class="pill p-green">LIVE</span></div>
+        <div class="steps"><div class="on"></div><div class="on"></div><div class="on"></div><div></div></div>
+        <div class="row sm mut"><span>Diambil</span><span>Belanja</span><span>Diantar</span><span>Selesai</span></div>
+        <div class="tile row"><div class="row" style="gap:8px"><div style="width:34px;height:34px;border-radius:50%;background:#fed7aa;display:flex;align-items:center;justify-content:center">🧑</div><div><div class="b">Budi · Motor</div><div class="sm mut">⭐ 4,9 · struk Rp32.000</div></div></div><span class="pill p-blue">🧾 Struk</span></div>
+        <div class="row" style="gap:8px"><span class="btn gh" style="flex:1">💬 Chat</span><span class="btn gh" style="flex:1">🚩 Lapor</span></div>
+      </div>
+    </div></div><div class="cap"><b>C4 · Lacak order</b>Peta live, tahap jelas, struk bisa dibuka.</div></div>
+
+    <!-- C5 Chat -->
+    <div class="shot"><div class="phone"><div class="scr"><div class="notch"></div>
+      <div class="sb"><span>09:51</span><span>●●● 🔋</span></div>
+      <div class="ah row"><div><div class="t">Budi (Driver)</div><div class="s">Nomor HP disembunyikan 🔒</div></div><span class="pill p-green">Online</span></div>
+      <div class="body" style="gap:7px">
+        <div class="bubble them">Sudah di toko 🏪</div>
+        <div class="bubble them">Level 3 habis, mau ganti level 2?</div>
+        <div class="bubble me">Boleh ganti yang mirip 👍</div>
+        <div class="tile" style="align-self:center;text-align:center;background:#fffbeb;border-color:#fde68a">
+          <div class="b">🧾 Struk Rp36.000</div><div class="sm mut">Lebih mahal dari perkiraan · selisih Rp6.000 dari saldo</div>
+        </div>
+        <div class="bubble them">Otw ya kak 🛵</div>
+        <div class="qr" style="margin-top:auto"><span>Saya di lobi 🏢</span><span>Oke, ditunggu 🙏</span><span>Tidak usah diganti ❌</span></div>
+      </div>
+      <div style="padding:8px 12px 14px;display:flex;gap:8px"><div class="inp" style="flex:1">Tulis pesan…</div><span class="btn pri" style="padding:8px 12px">➤</span></div>
+    </div></div><div class="cap"><b>C5 · Chat anonim</b>Balasan cepat &amp; info struk dalam satu percakapan.</div></div>
+
+    <!-- C6 Selesai -->
+    <div class="shot"><div class="phone"><div class="scr"><div class="notch"></div>
+      <div class="sb"><span>10:04</span><span>●●● 🔋</span></div>
+      <div class="body" style="padding-top:10px;align-items:stretch">
+        <div style="text-align:center"><div style="font-size:38px">🎉</div><div class="t b" style="font-size:16px">Pesanan selesai</div><div class="sm mut">#DEP-K7Q2M · Struk 32.000 + ongkir 7.500</div></div>
+        <div class="tile" style="padding:6px">
+          <div style="height:110px;border-radius:10px;background:linear-gradient(135deg,#fde68a,#fdba74);display:flex;align-items:center;justify-content:center;font-size:30px">📦🤝</div>
+          <div class="sm mut" style="text-align:center;margin-top:4px">📸 Foto serah terima · 10:03</div>
+        </div>
+        <div class="tile"><div class="b" style="text-align:center">Bagaimana driver kamu?</div><div class="stars">★★★★★</div>
+          <div class="qr" style="justify-content:center"><span>Cepat</span><span>Ramah</span><span>Barang aman</span></div></div>
+        <div class="inp">Masukan untuk JustGO (opsional)</div>
+      </div>
+      <div style="padding:10px 12px 14px"><span class="btn grn">Kirim ulasan</span></div>
+    </div></div><div class="cap"><b>C6 · Selesai &amp; ulasan</b>Bukti foto serah terima + ulasan wajib.</div></div>
+  </div>
+</section>
+
+<!-- 7 UI DRIVER -->
+<section id="ui-driver">
+  <h2><span class="n">7</span>Desain UI · Aplikasi Driver</h2>
+  <p class="lead">Arah visual: tema <b>gelap</b> (hemat baterai, nyaman di jalan), tombol besar untuk satu tangan, angka uang menonjol. Setiap tahap order hanya punya satu tombol utama.</p>
+  <div class="gtitle d">Alur utama driver</div>
+  <div class="screens">
+
+    <!-- D1 Beranda -->
+    <div class="shot"><div class="phone"><div class="scr" style="background:#0b1220;color:#e2e8f0"><div class="notch"></div>
+      <div class="sb"><span>08:15</span><span>●●● 🔋</span></div>
+      <div class="ah"><div class="s" style="color:#94a3b8">JustGO Driver · ✅ Terverifikasi</div><div class="t">Halo, Budi</div></div>
+      <div class="body">
+        <div class="tile row" style="background:#14532d;border-color:#166534;color:#fff"><div><div class="b" style="font-size:15px">ON DUTY</div><div class="sm" style="opacity:.8">Lokasi terkirim otomatis · 12 dtk lalu</div></div><div class="toggle"></div></div>
+        <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px">
+          <div class="tile" style="background:#111a2e;border-color:#1e293b"><div class="sm" style="color:#94a3b8">Pendapatan</div><div class="b" style="font-size:15px;color:#4ade80">Rp186.000</div><div class="sm" style="color:#94a3b8">bisa ditarik</div></div>
+          <div class="tile" style="background:#111a2e;border-color:#1e293b"><div class="sm" style="color:#94a3b8">Deposit</div><div class="b" style="font-size:15px;color:#fb923c">Rp12.000</div><div class="sm" style="color:#94a3b8">untuk order CASH</div></div>
+        </div>
+        <div class="tile" style="background:#111a2e;border-color:#1e293b">
+          <div class="row"><span class="b">Hari ini</span><span class="sm" style="color:#94a3b8">Area Kampus UPI</span></div>
+          <div class="row" style="margin-top:6px"><div><div class="big">7</div><div class="sm" style="color:#94a3b8">order</div></div><div><div class="big">Rp48rb</div><div class="sm" style="color:#94a3b8">ongkos</div></div><div><div class="big">4,9</div><div class="sm" style="color:#94a3b8">rating</div></div></div>
+        </div>
+        <div class="map dark" style="height:96px"><div class="pin r" style="left:110px;top:34px">🛵</div><span class="pill" style="position:absolute;left:8px;top:8px;background:#0b1220cc;color:#e2e8f0">Menunggu order…</span></div>
+      </div>
+      <div class="tab" style="background:#0f172a;border-color:#1e293b"><span class="on" style="color:#fb923c"><i>🏠</i>Beranda</span><span><i>📦</i>Order</span><span><i>💰</i>Saldo</span><span><i>👤</i>Akun</span></div>
+    </div></div><div class="cap"><b>D1 · Beranda driver</b>ON/OFF satu sakelar, saldo &amp; performa harian.</div></div>
+
+    <!-- D2 Tawaran -->
+    <div class="shot"><div class="phone"><div class="scr" style="background:#0b1220;color:#e2e8f0"><div class="notch"></div>
+      <div class="sb"><span>08:21</span><span>●●● 🔋</span></div>
+      <div class="body" style="align-items:center;padding-top:8px">
+        <span class="pill" style="background:#f9731633;color:#fdba74">🔔 ORDER BARU</span>
+        <div class="ring"><div>42<small>detik</small></div></div>
+        <div class="tile" style="width:100%;background:#111a2e;border-color:#1e293b">
+          <div class="row"><span class="b">#CASH-8HX2Q</span><span class="pill" style="background:#14532d;color:#86efac">💵 CASH</span></div>
+          <div style="margin-top:6px">📦 Ayam geprek lv 3 ×2</div>
+          <div class="sm" style="color:#94a3b8">🏪 Geprek Bensu · 450 m dari kamu</div>
+          <div class="sm" style="color:#94a3b8">📍 Antar 1,0 km dari warung</div>
+        </div>
+        <div class="tile" style="width:100%;background:#111a2e;border-color:#1e293b">
+          <div class="row"><span class="sm" style="color:#94a3b8">Ongkos kamu</span><span class="big" style="color:#4ade80">Rp6.000</span></div>
+          <div class="row sm" style="color:#94a3b8"><span>Talangi belanja ±Rp30.000</span><span>potongan aplikasi Rp1.500</span></div>
+        </div>
+      </div>
+      <div style="padding:10px 12px 14px;display:flex;gap:8px"><span class="btn" style="flex:1;background:#1e293b;color:#cbd5e1">Tolak</span><span class="btn grn" style="flex:2">✅ Terima order</span></div>
+    </div></div><div class="cap"><b>D2 · Tawaran order</b>Layar penuh + suara, hitung mundur 60 detik.</div></div>
+
+    <!-- D3 Order aktif -->
+    <div class="shot"><div class="phone"><div class="scr" style="background:#0b1220;color:#e2e8f0"><div class="notch"></div>
+      <div class="sb"><span>08:29</span><span>●●● 🔋</span></div>
+      <div class="ah"><div class="s" style="color:#94a3b8">#CASH-8HX2Q · Rina</div><div class="t">Belanja di warung</div></div>
+      <div class="body">
+        <div class="tile" style="background:#111a2e;border-color:#1e293b">
+          <div class="row sm"><span style="color:#4ade80">✔ Diterima</span><span class="b" style="color:#fb923c">● Belanja</span><span style="color:#64748b">○ Antar</span><span style="color:#64748b">○ Serah</span></div>
+        </div>
+        <div class="tile" style="background:#111a2e;border-color:#1e293b">
+          <div class="b">📦 Ayam geprek lv 3 ×2</div>
+          <div class="sm" style="color:#94a3b8">Catatan: sambalnya dipisah ya</div>
+          <div class="sm" style="color:#94a3b8;margin-top:4px">🏪 Geprek Bensu · Jl. Gegerkalong Hilir 5</div>
+          <span class="btn" style="margin-top:8px;background:#1e293b;color:#e2e8f0">🧭 Navigasi ke warung</span>
+        </div>
+        <div class="row" style="gap:8px"><span class="btn" style="flex:1;background:#1e293b;color:#e2e8f0">💬 Chat (1)</span><span class="btn" style="flex:1;background:#1e293b;color:#e2e8f0">📞 Admin</span></div>
+        <div class="tile sm" style="background:#422006;border-color:#713f12;color:#fde68a">Ambil foto struk langsung dari kamera. Total harus sama dengan struk.</div>
+      </div>
+      <div style="padding:10px 12px 14px"><span class="btn pri">🧾 Foto struk &amp; isi total</span></div>
+    </div></div><div class="cap"><b>D3 · Order aktif</b>Tahap jelas, satu tombol utama per tahap.</div></div>
+
+    <!-- D4 Foto serah terima -->
+    <div class="shot"><div class="phone"><div class="scr" style="background:#000;color:#e2e8f0"><div class="notch"></div>
+      <div class="sb"><span>08:52</span><span>●●● 🔋</span></div>
+      <div class="ah"><div class="t" style="color:#fff">📸 Foto serah terima</div><div class="s" style="color:#94a3b8">Wajib sebelum order selesai</div></div>
+      <div class="body" style="padding-bottom:12px">
+        <div class="cam"><div class="frame"></div><div style="text-align:center;font-size:12px">Arahkan ke barang<br>saat diberikan ke customer</div><div class="shutter"></div></div>
+        <div class="tile row" style="background:#111a2e;border-color:#1e293b"><span class="sm">📍 18 m dari titik antar</span><span class="pill" style="background:#14532d;color:#86efac">Dalam radius</span></div>
+        <div class="tile row" style="background:#111a2e;border-color:#1e293b"><span class="sm">💵 Terima tunai dari customer</span><span class="b" style="color:#4ade80">Rp39.500</span></div>
+      </div>
+    </div></div><div class="cap"><b>D4 · Kamera serah terima</b>Foto + lokasi + nominal tunai dalam satu layar.</div></div>
+
+    <!-- D5 Saldo -->
+    <div class="shot"><div class="phone"><div class="scr" style="background:#0b1220;color:#e2e8f0"><div class="notch"></div>
+      <div class="sb"><span>17:30</span><span>●●● 🔋</span></div>
+      <div class="ah"><div class="t">Saldo</div></div>
+      <div class="body">
+        <div class="tile" style="background:linear-gradient(135deg,#14532d,#166534);border:0;color:#fff"><div class="sm" style="opacity:.85">Pendapatan bisa ditarik</div><div class="big">Rp186.000</div>
+          <div class="row" style="margin-top:8px;gap:6px"><span class="btn" style="flex:1;background:#fff;color:#14532d;padding:7px">💸 Tarik</span><span class="btn" style="flex:1;background:#ffffff22;color:#fff;padding:7px">🔁 Ke deposit</span></div></div>
+        <div class="tile row" style="background:#111a2e;border-color:#1e293b"><div><div class="sm" style="color:#94a3b8">Deposit (order CASH)</div><div class="b" style="color:#fb923c">Rp12.000</div></div><span class="pill" style="background:#f9731633;color:#fdba74">+ Top-up</span></div>
+        <div class="sm b" style="color:#94a3b8">Riwayat</div>
+        <div class="tile row" style="background:#111a2e;border-color:#1e293b"><div><div class="b">#DEP-K7Q2M</div><div class="sm" style="color:#94a3b8">belanja 32.000 + ongkos 6.000</div></div><span class="b" style="color:#4ade80">+38.000</span></div>
+        <div class="tile row" style="background:#111a2e;border-color:#1e293b"><div><div class="b">#CASH-8HX2Q</div><div class="sm" style="color:#94a3b8">potongan aplikasi (deposit)</div></div><span class="b" style="color:#fda4af">−1.500</span></div>
+        <div class="tile row" style="background:#111a2e;border-color:#1e293b"><div><div class="b">Penarikan BCA</div><div class="sm" style="color:#94a3b8">diproses hari ini · cutoff 15.00</div></div><span class="pill" style="background:#78350f;color:#fde68a">Menunggu</span></div>
+      </div>
+      <div class="tab" style="background:#0f172a;border-color:#1e293b"><span><i>🏠</i>Beranda</span><span><i>📦</i>Order</span><span class="on" style="color:#fb923c"><i>💰</i>Saldo</span><span><i>👤</i>Akun</span></div>
+    </div></div><div class="cap"><b>D5 · Saldo driver</b>Pendapatan, deposit, riwayat, &amp; penarikan.</div></div>
+
+    <!-- D6 Login -->
+    <div class="shot"><div class="phone"><div class="scr" style="background:#0b1220;color:#e2e8f0"><div class="notch"></div>
+      <div class="sb"><span>08:00</span><span>●●● 🔋</span></div>
+      <div class="body" style="justify-content:center;gap:12px;padding:0 18px">
+        <div style="text-align:center"><div class="brand" style="font-size:26px"><span class="j">Just</span><span class="g">GO</span></div><div class="sm" style="color:#94a3b8">Driver</div></div>
+        <div class="inp" style="background:#111a2e;border-color:#1e293b;color:#e2e8f0"><div class="l">Nomor HP terdaftar</div>+62 812 3456 7890</div>
+        <div class="row" style="gap:6px;justify-content:center">
+          <span class="inp b" style="background:#111a2e;border-color:#fb923c;color:#fff;font-size:16px">4</span><span class="inp b" style="background:#111a2e;border-color:#1e293b;color:#fff;font-size:16px">7</span><span class="inp b" style="background:#111a2e;border-color:#1e293b;color:#fff;font-size:16px">1</span><span class="inp b" style="background:#111a2e;border-color:#1e293b;color:#64748b;font-size:16px">–</span><span class="inp b" style="background:#111a2e;border-color:#1e293b;color:#64748b;font-size:16px">–</span><span class="inp b" style="background:#111a2e;border-color:#1e293b;color:#64748b;font-size:16px">–</span>
+        </div>
+        <div class="sm" style="color:#94a3b8;text-align:center">Kode OTP dikirim via WhatsApp · kirim ulang 0:42</div>
+        <span class="btn pri">Masuk</span>
+        <div class="sm" style="color:#64748b;text-align:center">Belum terdaftar? Pendaftaran driver hanya lewat admin JustGO.</div>
+      </div>
+    </div></div><div class="cap"><b>D6 · Login driver</b>Nomor HP + OTP; akun dibuat admin.</div></div>
+  </div>
+</section>
+
+<!-- 8 API -->
+<section id="api">
+  <h2><span class="n">8</span>Rancangan API (draf)</h2>
+  <p class="lead">Semua endpoint memakai logika <code>src/core</code> yang sudah ada dan sudah teruji. Format JSON, versi di URL, dokumentasi OpenAPI otomatis.</p>
+  <div class="grid g2">
+    <table>
+      <tr><th>Umum &amp; customer</th><th>Fungsi</th></tr>
+      <tr><td><code>POST /api/v1/auth/otp</code></td><td>Kirim OTP ke nomor HP</td></tr>
+      <tr><td><code>POST /api/v1/auth/verify</code></td><td>Tukar OTP → access + refresh token</td></tr>
+      <tr><td><code>POST /api/v1/auth/refresh</code></td><td>Rotasi refresh token</td></tr>
+      <tr><td><code>GET /api/v1/me</code></td><td>Profil, peran, saldo</td></tr>
+      <tr><td><code>POST /api/v1/quote</code></td><td>Hitung ongkir (warung, titik antar, estimasi)</td></tr>
+      <tr><td><code>POST /api/v1/orders</code></td><td>Buat order (header <code>Idempotency-Key</code>)</td></tr>
+      <tr><td><code>GET /api/v1/orders/:id</code></td><td>Detail + status + posisi driver</td></tr>
+      <tr><td><code>POST /api/v1/orders/:id/cancel</code></td><td>Batal sebelum diambil</td></tr>
+      <tr><td><code>POST /api/v1/orders/:id/price-decision</code></td><td>Setuju / tolak harga struk</td></tr>
+      <tr><td><code>POST /api/v1/orders/:id/confirm</code></td><td>Konfirmasi barang diterima</td></tr>
+      <tr><td><code>POST /api/v1/orders/:id/rating</code></td><td>Ulasan</td></tr>
+      <tr><td><code>GET|POST /api/v1/orders/:id/messages</code></td><td>Chat anonim</td></tr>
+      <tr><td><code>POST /api/v1/topups</code></td><td>Top-up (+ unggah bukti / gateway)</td></tr>
+      <tr><td><code>POST /api/v1/devices</code></td><td>Daftarkan token push</td></tr>
+    </table>
+    <table>
+      <tr><th>Driver</th><th>Fungsi</th></tr>
+      <tr><td><code>POST /api/v1/driver/duty</code></td><td>ON / OFF DUTY</td></tr>
+      <tr><td><code>POST /api/v1/driver/location</code></td><td>Ping GPS (batch, maks 20/menit)</td></tr>
+      <tr><td><code>POST /api/v1/offers/:id/accept</code></td><td>Terima tawaran</td></tr>
+      <tr><td><code>POST /api/v1/offers/:id/reject</code></td><td>Tolak tawaran</td></tr>
+      <tr><td><code>POST /api/v1/uploads</code></td><td>Unggah foto → id file (gambar dicek &amp; dikompres)</td></tr>
+      <tr><td><code>POST /api/v1/orders/:id/receipt</code></td><td>Struk (id foto + total)</td></tr>
+      <tr><td><code>POST /api/v1/orders/:id/start-delivery</code></td><td>Mulai antar</td></tr>
+      <tr><td><code>POST /api/v1/orders/:id/delivery-proof</code></td><td>Foto serah terima → selesai</td></tr>
+      <tr><td><code>GET /api/v1/driver/wallet</code></td><td>Deposit, pendapatan, riwayat</td></tr>
+      <tr><td><code>POST /api/v1/driver/payouts</code></td><td>Ajukan penarikan</td></tr>
+      <tr><td><code>WS /api/v1/realtime</code></td><td>Status order, chat, tawaran, posisi driver</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- 9 ROADMAP -->
+<section id="roadmap">
+  <h2><span class="n">9</span>Fase pengerjaan</h2>
+  <p class="lead">Perkiraan durasi untuk 1–2 developer. Driver app dikerjakan lebih dulu karena masalah terbesar (lokasi otomatis &amp; foto) ada di sisi driver.</p>
+  <div class="road">
+    <div class="phase p0"><span class="pill p-violet dur">±2–3 mg</span><div class="k">Fase 0</div><div class="t">Fondasi API</div><ul>
+      <li>Auth OTP + token</li><li>/api/v1 + OpenAPI</li><li>Object storage foto</li><li>PushNotifier (FCM)</li><li>WebSocket realtime</li><li>Telegram tetap jalan</li></ul></div>
+    <div class="phase p1"><span class="pill p-amber dur">±4–6 mg</span><div class="k">Fase 1</div><div class="t">Driver app MVP</div><ul>
+      <li>Login, ON/OFF</li><li>GPS latar belakang</li><li>Tawaran + suara</li><li>Struk &amp; foto serah terima</li><li>Chat, saldo, tarik dana</li><li>Uji tertutup 5–10 driver</li></ul></div>
+    <div class="phase p2"><span class="pill p-blue dur">±4–6 mg</span><div class="k">Fase 2</div><div class="t">Customer app MVP</div><ul>
+      <li>Pesan dengan peta</li><li>Ongkir live</li><li>Lacak + chat</li><li>Saldo, top-up, ulasan</li><li>Beta terbuka di area uji</li></ul></div>
+    <div class="phase p3"><span class="pill p-violet dur">±3–4 mg</span><div class="k">Fase 3</div><div class="t">Pembayaran &amp; skala</div><ul>
+      <li>Payment gateway (QRIS/VA otomatis)</li><li>Promo / voucher</li><li>iOS rilis</li><li>Buka area baru</li></ul></div>
+    <div class="phase p4"><span class="pill p-green dur">berkelanjutan</span><div class="k">Fase 4</div><div class="t">Pensiun Telegram</div><ul>
+      <li>Ajak pengguna pindah</li><li>Bot hanya notifikasi admin</li><li>Matikan order via bot</li></ul></div>
+  </div>
+  <div class="note ok"><b>Ukuran sukses sebelum lanjut fase:</b> driver app → ≥ 95% order punya jejak GPS lengkap &amp; foto serah terima, crash-free ≥ 99%. Customer app → ≥ 60% order baru lewat aplikasi di area uji dalam 4 minggu.</div>
+</section>
+
+<!-- 10 MIGRASI -->
+<section id="migrasi">
+  <h2><span class="n">10</span>Migrasi dari Telegram</h2>
+  <ol>
+    <li><b>Akun:</b> login aplikasi pakai nomor HP yang sama dengan akun Telegram → akun, saldo, riwayat, dan ulasan otomatis tersambung. Customer Telegram tanpa nomor diminta verifikasi nomor sekali.</li>
+    <li><b>Driver:</b> tetap didaftarkan admin di dashboard; login aplikasi dengan nomor HP/Telegram yang sudah diisi admin.</li>
+    <li><b>Berdampingan:</b> satu order hanya berjalan di satu saluran, tapi notifikasi bisa dikirim ke keduanya. Driver di aplikasi bisa menerima order dari customer Telegram (dan sebaliknya), karena logikanya sama.</li>
+    <li><b>Foto lama:</b> foto yang masih berupa file Telegram tetap dibaca lewat proxy dashboard; foto baru langsung ke penyimpanan JustGO.</li>
+    <li><b>Ajakan pindah:</b> bot menampilkan link Play Store di menu &amp; setelah order selesai; promo ongkir kecil untuk order pertama lewat aplikasi.</li>
+    <li><b>Pensiun:</b> setelah mayoritas order lewat aplikasi, bot berhenti menerima order baru dan hanya dipakai untuk notifikasi admin.</li>
+  </ol>
+</section>
+
+<!-- 11 KEAMANAN -->
+<section id="keamanan">
+  <h2><span class="n">11</span>Keamanan</h2>
+  <div class="grid g3">
+    <div class="card"><h4>🔐 Akun &amp; token</h4><ul>
+      <li>OTP 6 digit, kedaluwarsa 5 menit, batas percobaan &amp; rate limit per nomor/IP.</li>
+      <li>Access token pendek (±15 menit) + refresh token berotasi, bisa dicabut dari dashboard.</li>
+      <li>Token di Keychain/Keystore.</li>
+      <li>Satu perangkat aktif per driver.</li></ul></div>
+    <div class="card"><h4>📍 Anti-kecurangan driver</h4><ul>
+      <li>Deteksi lokasi palsu (mock location) di Android → order ditandai untuk ditinjau.</li>
+      <li>Play Integrity API (Android) / App Attest (iOS) untuk memastikan aplikasi asli.</li>
+      <li>Foto struk &amp; serah terima hanya dari kamera, dicap waktu + lokasi.</li></ul></div>
+    <div class="card"><h4>🛡️ Data &amp; server</h4><ul>
+      <li>HTTPS saja; HSTS; validasi semua input dengan zod.</li>
+      <li>Foto private, dibuka lewat URL bertanda tangan yang cepat kedaluwarsa.</li>
+      <li>Ledger tetap append-only; aksi uang tetap butuh admin 2FA.</li>
+      <li>Ikuti OWASP MASVS untuk aplikasi; versi SDK selalu yang masih didukung.</li></ul></div>
+  </div>
+</section>
+
+<!-- 12 RISIKO -->
+<section id="risiko">
+  <h2><span class="n">12</span>Risiko &amp; biaya</h2>
+  <div class="grid g2">
+    <table>
+      <tr><th>Risiko</th><th>Mitigasi</th></tr>
+      <tr><td>Pengguna malas pasang aplikasi</td><td>Telegram tetap jalan; promo order pertama; aplikasi ringan (&lt; 30 MB).</td></tr>
+      <tr><td>Baterai driver cepat habis karena GPS</td><td>Frekuensi ping adaptif (rapat saat order, jarang saat standby); OFF DUTY mematikan GPS.</td></tr>
+      <tr><td>Aturan lokasi latar belakang Play Store / iOS</td><td>Jelaskan penggunaan di formulir izin; hanya aktif saat ON DUTY; uji review sejak Fase 1.</td></tr>
+      <tr><td>Biaya OTP membengkak</td><td>Prioritas OTP WhatsApp; batasi kirim ulang; sesi login panjang dengan refresh token.</td></tr>
+      <tr><td>HP driver kelas bawah</td><td>Uji di Android 9–10 RAM 2–3 GB; mode hemat data untuk peta.</td></tr>
+    </table>
+    <table>
+      <tr><th>Biaya rutin (perkiraan)</th><th>Keterangan</th></tr>
+      <tr><td>Google Play Developer</td><td>Sekali bayar US$25</td></tr>
+      <tr><td>Apple Developer Program</td><td>US$99 per tahun (saat rilis iOS)</td></tr>
+      <tr><td>OTP SMS / WhatsApp</td><td>Per pesan, tergantung provider — cek harga terbaru</td></tr>
+      <tr><td>Object storage foto</td><td>Kecil di skala pilot (foto dikompres ±150 KB)</td></tr>
+      <tr><td>Firebase Cloud Messaging</td><td>Gratis</td></tr>
+      <tr><td>Build EAS / Sentry</td><td>Ada paket gratis; berbayar bila build/error sangat banyak</td></tr>
+      <tr><td>Payment gateway</td><td>Potongan per transaksi (fase 3) — bandingkan provider</td></tr>
+    </table>
+  </div>
+  <div class="note warn"><b>Yang sebaiknya diputuskan sebelum mulai:</b> (1) target rilis Android pertama; (2) provider OTP (SMS atau WhatsApp); (3) Google Maps atau MapLibre/OSM untuk pencarian tempat; (4) apakah top-up otomatis via payment gateway masuk Fase 1 atau tetap manual dulu.</div>
+</section>
+
+<footer>JustGO · Rencana aplikasi mobile · Desember 2026 · Desain di dokumen ini adalah mockup arah visual, bukan desain final piksel-per-piksel.</footer>
+</div>
+</body>
+</html>

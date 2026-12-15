@@ -1,0 +1,113 @@
+# Campus Jastip — modular monolith: 1 image, proses api + worker, MySQL 8.4 LTS, Caddy (TLS otomatis).
+#  Development : docker compose up -d --build          (memuat docker-compose.override.yml)
+#  Production  : docker compose -f docker-compose.yml --profile prod up -d --build
+name: campus-jastip
+
+x-app: &app
+  build:
+    context: .
+    target: runtime
+  image: campus-jastip:latest
+  env_file: .env
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp:size=32m
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  networks: [db, egress]
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?isi MYSQL_ROOT_PASSWORD di .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-justgo}
+      MYSQL_USER: ${MYSQL_MIGRATOR_USER:-justgo_migrator}
+      MYSQL_PASSWORD: ${MYSQL_MIGRATOR_PASSWORD:?isi MYSQL_MIGRATOR_PASSWORD di .env}
+      MYSQL_APP_USER: ${MYSQL_APP_USER:-justgo_app}
+      MYSQL_APP_PASSWORD: ${MYSQL_APP_PASSWORD:?isi MYSQL_APP_PASSWORD di .env}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --local-infile=0
+      - --skip-name-resolve
+      - --default-time-zone=+00:00
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    security_opt: ["no-new-privileges:true"]
+    networks: [db]
+
+  migrate:
+    build:
+      context: .
+      target: migrator
+    image: campus-jastip-migrator:latest
+    environment:
+      DATABASE_URL: mysql://${MYSQL_MIGRATOR_USER:-justgo_migrator}:${MYSQL_MIGRATOR_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-justgo}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: "no"
+    read_only: true
+    tmpfs: ["/tmp", "/home/node"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [db]
+
+  api:
+    <<: *app
+    command: ["node", "dist/main.js", "api"]
+    environment:
+      DATABASE_URL: mysql://${MYSQL_APP_USER:-justgo_app}:${MYSQL_APP_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-justgo}
+    expose: ["3000"]
+
+  worker:
+    <<: *app
+    command: ["node", "dist/main.js", "worker"]
+    environment:
+      DATABASE_URL: mysql://${MYSQL_APP_USER:-justgo_app}:${MYSQL_APP_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-justgo}
+    healthcheck:
+      disable: true
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["prod"]
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN:-localhost} # isi DOMAIN di .env untuk production
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    depends_on: [api]
+    networks: [egress]
+
+networks:
+  db:
+    internal: true # MySQL tidak punya akses internet & tidak terekspos
+  egress: {}
+
+volumes:
+  mysql_data:
+  caddy_data:
+  caddy_config:

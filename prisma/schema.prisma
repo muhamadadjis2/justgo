@@ -1,0 +1,697 @@
+// JustGO — MySQL source of truth.
+// Semua nominal uang = Int rupiah (bukan float). Ledger append-only.
+
+generator client {
+  provider             = "prisma-client"
+  output               = "../src/generated/prisma"
+  moduleFormat         = "esm"
+  importFileExtension  = "js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum Role {
+  CUSTOMER
+  RUNNER
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum Platform {
+  TELEGRAM
+  WHATSAPP
+}
+
+enum RunnerVerification {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum Vehicle {
+  MOTOR
+  OTHER
+}
+
+enum DutyStatus {
+  OFF_DUTY
+  ON_DUTY
+}
+
+enum WalletType {
+  CUSTOMER_DEPOSIT
+  RUNNER_DEPOSIT
+  RUNNER_EARNINGS
+}
+
+enum LedgerDirection {
+  CREDIT
+  DEBIT
+}
+
+enum LedgerEntryType {
+  TOPUP
+  ORDER_PAYMENT
+  RUNNER_EARNING
+  PLATFORM_FEE
+  PAYOUT
+  PAYOUT_FEE
+  TRANSFER_IN
+  TRANSFER_OUT
+  REFUND
+  ADJUSTMENT
+  REFERRAL_BONUS
+}
+
+enum ReferralKind {
+  CUSTOMER
+  DRIVER
+}
+
+enum ReferralStatus {
+  PENDING
+  REWARDED
+  REJECTED
+}
+
+enum PaymentMethod {
+  CASH
+  CUSTOMER_DEPOSIT
+}
+
+enum OrderStatus {
+  ORDER_PLACED
+  DISPATCHING
+  NO_RUNNER_AVAILABLE
+  RUNNER_TO_STORE
+  SHOPPING_DONE
+  ON_DELIVERY
+  COMPLETED
+  CANCELLED
+  DISPUTED
+  REFUND_PENDING
+  REFUNDED
+}
+
+enum PriceApproval {
+  NOT_REQUIRED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AttemptStatus {
+  OFFERED
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CANCELLED
+}
+
+enum TrackingStatus {
+  WAITING_LIVE
+  LIVE
+  STALE
+  CLOSED
+}
+
+enum TopupStatus {
+  AWAITING_PROOF
+  PENDING_VERIFICATION
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+enum PayoutStatus {
+  REQUESTED
+  PAID
+  REJECTED
+}
+
+enum TicketKind {
+  REPORT
+  DISPUTE
+  CALL_ME
+  PRICE_REJECTED
+  OPS_ALERT
+}
+
+enum TicketStatus {
+  OPEN
+  RESOLVED
+}
+
+model User {
+  id        Int        @id @default(autoincrement())
+  role      Role
+  name      String     @db.VarChar(100)
+  phone     String?    @db.VarChar(32)
+  status    UserStatus @default(ACTIVE)
+  /// Kode referral pribadi (dibuat saat pertama kali dibuka di bot).
+  referralCode String? @unique @db.VarChar(16)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  referralsMade  Referral[]    @relation("ReferralReferrer")
+  referredBy     Referral?     @relation("ReferralReferee")
+  channels       UserChannel[]
+  runner         Runner?
+  wallets        Wallet[]
+  customerOrders Order[]       @relation("CustomerOrders")
+  runnerOrders   Order[]       @relation("RunnerOrders")
+  topups         PaymentTopup[]
+
+  @@index([role, phone])
+
+  @@map("users")
+}
+
+model UserChannel {
+  id             Int       @id @default(autoincrement())
+  userId         Int
+  platform       Platform
+  platformUserId String    @db.VarChar(64)
+  platformChatId String    @db.VarChar(64)
+  username       String?   @db.VarChar(64)
+  verifiedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([platform, platformUserId])
+  @@unique([userId, platform])
+  @@index([userId])
+  @@map("user_channels")
+}
+
+model ConversationState {
+  platform       Platform
+  platformUserId String   @db.VarChar(64)
+  state          String   @db.VarChar(64)
+  data           Json
+  updatedAt      DateTime @updatedAt
+
+  @@id([platform, platformUserId])
+  @@map("conversation_states")
+}
+
+model Runner {
+  userId             Int                @id
+  verification       RunnerVerification @default(PENDING)
+  dutyStatus         DutyStatus         @default(OFF_DUTY)
+  activeOrderCount   Int                @default(0)
+  openOfferAttemptId Int?
+  lastOfferedAt      DateTime?
+  lastLat            Float?
+  lastLng            Float?
+  lastAccuracyM      Float?
+  locationUpdatedAt  DateTime?
+  termsAcceptedAt    DateTime?
+  verifiedAt         DateTime?
+  createdAt          DateTime           @default(now())
+  // Data pendaftaran (diisi admin di dashboard; dokumen identitas di runner_documents)
+  vehicle            Vehicle?
+  vehicleNote        String?            @db.VarChar(60)
+  telegramPhone      String?            @db.VarChar(32)
+  rejectReason       String?            @db.VarChar(255)
+
+  user      User             @relation(fields: [userId], references: [id])
+  zones     RunnerZone[]
+  documents RunnerDocument[]
+
+  @@index([verification, dutyStatus, activeOrderCount])
+  @@map("runners")
+}
+
+enum DocumentKind {
+  KTP
+  SELFIE
+}
+
+/// Dokumen identitas runner (PII). Isi file terenkripsi AES-256-GCM (APP_ENCRYPTION_KEY, AAD = runner:id:kind).
+model RunnerDocument {
+  id           Int          @id @default(autoincrement())
+  runnerUserId Int
+  kind         DocumentKind
+  mime         String       @db.VarChar(32)
+  size         Int
+  sha256       String       @db.Char(64) // hash isi asli (deteksi duplikat KTP antar-runner)
+  data         Bytes        @db.MediumBlob
+  uploadedBy   Int // admin id
+  createdAt    DateTime     @default(now())
+
+  runner Runner @relation(fields: [runnerUserId], references: [userId], onDelete: Cascade)
+
+  @@unique([runnerUserId, kind])
+  @@index([sha256])
+  @@map("runner_documents")
+}
+
+/// Area layanan (titik pusat + radius). Order hanya diterima bila toko & tujuan berada di area aktif yang sama.
+model ServiceZone {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(80)
+  centerLat Float
+  centerLng Float
+  radiusKm  Float
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  runners RunnerZone[]
+  orders  Order[]
+
+  @@map("service_zones")
+}
+
+/// Allowlist area kerja runner. Runner tanpa baris di sini boleh bekerja di semua area aktif.
+model RunnerZone {
+  runnerUserId Int
+  zoneId       Int
+  createdAt    DateTime @default(now())
+
+  runner Runner      @relation(fields: [runnerUserId], references: [userId], onDelete: Cascade)
+  zone   ServiceZone @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+
+  @@id([runnerUserId, zoneId])
+  @@index([zoneId])
+  @@map("runner_zones")
+}
+
+model Wallet {
+  id             Int        @id @default(autoincrement())
+  userId         Int
+  type           WalletType
+  balance        Int        @default(0)
+  reservedAmount Int        @default(0)
+  /// Bagian `balance` yang berasal dari bonus referral (bukan uang riil). Terpakai lebih dulu saat debit.
+  /// Selalu 0 ≤ bonusBalance ≤ balance dan = Σ bonusPart kredit − Σ bonusPart debit (dicek rekonsiliasi).
+  bonusBalance   Int        @default(0)
+  updatedAt      DateTime   @updatedAt
+
+  user    User          @relation(fields: [userId], references: [id])
+  entries LedgerEntry[]
+
+  @@unique([userId, type])
+  @@map("wallets")
+}
+
+model LedgerEntry {
+  id            Int             @id @default(autoincrement())
+  walletId      Int
+  direction     LedgerDirection
+  amount        Int
+  balanceAfter  Int
+  /// Porsi `amount` yang berupa uang bonus referral (sisanya uang riil).
+  bonusPart     Int             @default(0)
+  entryType     LedgerEntryType
+  referenceType String          @db.VarChar(32)
+  referenceId   String          @db.VarChar(64)
+  note          String?         @db.VarChar(255)
+  createdAt     DateTime        @default(now())
+
+  wallet Wallet @relation(fields: [walletId], references: [id])
+
+  // Mencegah debit/kredit ganda untuk referensi yang sama.
+  @@unique([walletId, entryType, referenceType, referenceId])
+  @@index([referenceType, referenceId])
+  @@map("wallet_ledger")
+}
+
+model PaymentTopup {
+  id             Int         @id @default(autoincrement())
+  userId         Int
+  walletType     WalletType
+  nominal        Int
+  uniqueCode     Int
+  amount         Int // nominal + uniqueCode = jumlah yang harus ditransfer & dikreditkan
+  reference      String      @unique @db.VarChar(32)
+  proofFileRef   String?     @db.VarChar(255)
+  status         TopupStatus @default(AWAITING_PROOF)
+  verifiedBy     Int?
+  verifiedAt     DateTime?
+  rejectReason   String?     @db.VarChar(255)
+  createdAt      DateTime    @default(now())
+  proofAt        DateTime?
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([status, createdAt])
+  @@map("payment_topups")
+}
+
+model RunnerPayout {
+  id           Int          @id @default(autoincrement())
+  runnerUserId Int
+  amount       Int
+  bankName     String?      @db.VarChar(40)
+  bankInfo     String       @db.VarChar(255)
+  fee          Int          @default(0) // biaya transfer beda bank; dana diterima = amount - fee
+  scheduledFor DateTime?    @db.Date // tanggal proses (WIB) sesuai jam cutoff
+  status       PayoutStatus @default(REQUESTED)
+  transferRef  String?      @db.VarChar(64)
+  processedBy  Int?
+  processedAt  DateTime?
+  createdAt    DateTime     @default(now())
+
+  @@index([status, scheduledFor])
+  @@index([runnerUserId, status])
+  @@map("runner_payouts")
+}
+
+model Order {
+  id                   Int           @id @default(autoincrement())
+  code                 String        @unique @db.VarChar(16)
+  idempotencyKey       String        @unique @db.VarChar(64)
+  customerId           Int
+  runnerId             Int?
+  paymentMethod        PaymentMethod
+  itemDescription      String        @db.VarChar(500)
+  storeName            String        @db.VarChar(120)
+  storeAddress         String?       @db.VarChar(255) // alamat / patokan / link Maps warung
+  storeLat             Float?
+  storeLng             Float?
+  dropoffLat           Float
+  dropoffLng           Float
+  dropoffNote          String?       @db.VarChar(255)
+  estimatedGoodsAmount Int
+  actualGoodsAmount    Int?
+  runnerFee            Int
+  platformFee          Int
+  reservedAmount       Int           @default(0) // hold saldo customer (order deposit)
+  runnerHold           Int           @default(0) // hold deposit runner untuk platform fee (order CASH)
+  capturedAmount       Int           @default(0)
+  priceApproval        PriceApproval @default(NOT_REQUIRED)
+  status               OrderStatus   @default(ORDER_PLACED)
+  dispatchRound        Int           @default(1)
+  zoneId               Int?
+  currentAttemptId     Int?
+  noRunnerSince        DateTime?
+  completionRequestedAt DateTime?
+  /// Foto serah terima barang (file_id Telegram), wajib sebelum runner menyelesaikan order.
+  deliveryProofRef     String?       @db.VarChar(255)
+  deliveryProofAt      DateTime?
+  needsReview          Boolean       @default(false)
+  reviewNote           String?       @db.VarChar(255)
+  cancelReason         String?       @db.VarChar(255)
+  createdAt            DateTime      @default(now())
+  acceptedAt           DateTime?
+  shoppingDoneAt       DateTime?
+  deliveryStartedAt    DateTime?
+  completedAt          DateTime?
+  cancelledAt          DateTime?
+  updatedAt            DateTime      @updatedAt
+
+  customer User              @relation("CustomerOrders", fields: [customerId], references: [id])
+  runner   User?             @relation("RunnerOrders", fields: [runnerId], references: [id])
+  zone     ServiceZone?      @relation(fields: [zoneId], references: [id])
+  attempts DispatchAttempt[]
+  receipts OrderReceipt[]
+  tracking OrderTrackingSession?
+  messages RelayMessage[]
+  rating   OrderRating?
+
+  @@index([status, createdAt])
+  @@index([customerId, status])
+  @@index([runnerId, status])
+  @@map("orders")
+}
+
+/// Ulasan customer setelah order selesai (wajib sebelum order berikutnya).
+model OrderRating {
+  id          Int      @id @default(autoincrement())
+  orderId     Int      @unique
+  customerId  Int
+  runnerId    Int?
+  driverStars Int      @db.TinyInt
+  appStars    Int      @db.TinyInt
+  feedback    String   @db.VarChar(500)
+  createdAt   DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([runnerId])
+  @@index([createdAt])
+  @@map("order_ratings")
+}
+
+model DispatchAttempt {
+  id          Int           @id @default(autoincrement())
+  orderId     Int
+  runnerId    Int
+  round       Int
+  status      AttemptStatus @default(OFFERED)
+  offeredAt   DateTime      @default(now())
+  expiresAt   DateTime
+  respondedAt DateTime?
+  messageRef  String?       @db.VarChar(64)
+
+  order Order @relation(fields: [orderId], references: [id])
+
+  @@index([status, expiresAt])
+  @@index([orderId, round])
+  @@map("dispatch_attempts")
+}
+
+model OrderReceipt {
+  id         Int      @id @default(autoincrement())
+  orderId    Int
+  fileRef    String   @db.VarChar(255)
+  amount     Int
+  uploadedBy Int
+  lat        Float?
+  lng        Float?
+  flagged    Boolean  @default(false)
+  flagReason String?  @db.VarChar(255)
+  createdAt  DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id])
+
+  @@index([orderId])
+  @@map("order_receipts")
+}
+
+model OrderTrackingSession {
+  id                    Int            @id @default(autoincrement())
+  orderId               Int            @unique
+  runnerUserId          Int
+  customerUserId        Int
+  status                TrackingStatus @default(WAITING_LIVE)
+  liveStartedAt         DateTime?
+  liveUntil             DateTime?
+  lastPingAt            DateTime?
+  lastLat               Float?
+  lastLng               Float?
+  customerLiveMessageRef String?       @db.VarChar(64)
+  customerLiveSentAt    DateTime?
+  lastRelayAt           DateTime?
+  reminderCount         Int            @default(0)
+  lastReminderAt        DateTime?
+  adminAlertedAt        DateTime?
+  createdAt             DateTime       @default(now())
+  closedAt              DateTime?
+
+  order Order          @relation(fields: [orderId], references: [id])
+  pings LocationPing[]
+
+  @@index([status])
+  @@index([runnerUserId, status])
+  @@map("order_tracking_sessions")
+}
+
+model LocationPing {
+  id         Int      @id @default(autoincrement())
+  sessionId  Int
+  lat        Float
+  lng        Float
+  accuracyM  Float?
+  heading    Int?
+  recordedAt DateTime
+  flagged    Boolean  @default(false)
+  flagReason String?  @db.VarChar(64)
+
+  session OrderTrackingSession @relation(fields: [sessionId], references: [id])
+
+  @@index([sessionId, recordedAt])
+  @@index([recordedAt])
+  @@map("location_pings")
+}
+
+model RelayMessage {
+  id            Int      @id @default(autoincrement())
+  orderId       Int
+  senderRole    Role
+  bodyFiltered  String?  @db.Text
+  mediaRef      String?  @db.VarChar(255)
+  blockedReason String?  @db.VarChar(100)
+  createdAt     DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id])
+
+  @@index([orderId, createdAt])
+  @@map("relay_messages")
+}
+
+model Ticket {
+  id         Int          @id @default(autoincrement())
+  kind       TicketKind
+  status     TicketStatus @default(OPEN)
+  orderId    Int?
+  userId     Int?
+  message    String       @db.VarChar(1000)
+  resolution String?      @db.VarChar(1000)
+  resolvedBy Int?
+  resolvedAt DateTime?
+  createdAt  DateTime     @default(now())
+
+  @@index([status, createdAt])
+  @@map("tickets")
+}
+
+model WebhookEvent {
+  id          Int      @id @default(autoincrement())
+  platform    Platform
+  updateId    String   @db.VarChar(64)
+  payloadHash String   @db.Char(64)
+  receivedAt  DateTime @default(now())
+
+  @@unique([platform, updateId])
+  @@index([receivedAt])
+  @@map("webhook_events")
+}
+
+model AdminUser {
+  id           Int      @id @default(autoincrement())
+  username     String   @unique @db.VarChar(64)
+  passwordHash String   @db.VarChar(255)
+  totpSecret   String   @db.VarChar(255) // terenkripsi AES-256-GCM dengan APP_ENCRYPTION_KEY
+  /// Langkah TOTP (unix/30 dtk) terakhir yang dipakai login — kode yang sama/lebih lama ditolak (anti replay).
+  lastTotpStep Int?
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  sessions AdminSession[]
+
+  @@map("admin_users")
+}
+
+model AdminSession {
+  id        String   @id @db.Char(64) // sha256 dari token cookie
+  adminId   Int
+  csrfToken String   @db.Char(64)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  ip        String?  @db.VarChar(64)
+
+  admin AdminUser @relation(fields: [adminId], references: [id])
+
+  @@index([expiresAt])
+  @@map("admin_sessions")
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  actorType String   @db.VarChar(16) // ADMIN | SYSTEM | USER
+  actorId   Int?
+  action    String   @db.VarChar(64)
+  entity    String   @db.VarChar(32)
+  entityId  String   @db.VarChar(64)
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+/// Tarif ongkir (satu baris, id = 1) — diatur admin di dashboard → Tarif. Tanpa baris → DEFAULT_PRICING (src/core/pricing.ts).
+/// Ongkir customer = ongkos driver (tier jarak + tambahan nilai belanja) + biaya platform.
+model PricingSetting {
+  id              Int      @id @default(1)
+  /// [{ maxKm: number | null, fee: number }] urut naik; maxKm null = "lebih jauh dari itu".
+  distanceTiers   Json
+  platformFee     Int
+  /// [{ above: number, surcharge: number }] — belanja > above → ongkos driver + surcharge (ambil yang tertinggi).
+  goodsSurcharges Json
+  /// Belanja > nilai ini wajib bayar pakai saldo deposit (CASH tidak ditawarkan).
+  cashMaxEstimate Int
+  /// Jarak dipakai bila warung tanpa titik lokasi.
+  defaultKm       Float
+  /// Pengali garis lurus → jarak jalan.
+  roadFactor      Float
+  updatedBy       Int?
+  updatedAt       DateTime @updatedAt
+
+  @@map("pricing_settings")
+}
+
+/// Pengaturan operasional (satu baris, id = 1) — diatur admin di dashboard → Operasional. Tanpa baris → DEFAULT_OPS (src/core/settings.ts).
+model OperationalSetting {
+  id                Int      @id @default(1)
+  /// Jam cutoff penarikan (WIB, 1–23): sebelum jam ini diproses hari yang sama, sesudahnya besok.
+  payoutCutoffHour  Int
+  /// Bank rekening JustGO: penarikan ke bank ini gratis.
+  payoutFreeBank    String   @db.VarChar(40)
+  /// Biaya transfer ke bank lain / e-wallet (dipotong dari penarikan).
+  payoutTransferFee Int
+  payoutMin         Int
+  updatedBy         Int?
+  updatedAt         DateTime @updatedAt
+
+  @@map("operational_settings")
+}
+
+/// Referral: customer ajak customer (bonus saldo deposit dua arah setelah order pertama yang diajak selesai)
+/// atau driver ajak driver (bonus pendapatan ke pengajak setelah driver baru menyelesaikan N order).
+model Referral {
+  id            Int            @id @default(autoincrement())
+  kind          ReferralKind
+  referrerId    Int
+  /// Satu akun hanya bisa diajak sekali.
+  refereeId     Int            @unique
+  status        ReferralStatus @default(PENDING)
+  referrerBonus Int            @default(0)
+  refereeBonus  Int            @default(0)
+  /// Nomor HP yang diajak saat bonus cair — satu nomor hanya bisa menghasilkan bonus sekali.
+  refereePhone  String?        @db.VarChar(32)
+  orderId       Int?
+  note          String?        @db.VarChar(255)
+  createdAt     DateTime       @default(now())
+  rewardedAt    DateTime?
+
+  referrer User @relation("ReferralReferrer", fields: [referrerId], references: [id])
+  referee  User @relation("ReferralReferee", fields: [refereeId], references: [id])
+
+  @@index([referrerId, status, rewardedAt])
+  @@index([refereePhone])
+  @@map("referrals")
+}
+
+/// Pengaturan referral (satu baris, id = 1) — diatur admin di dashboard → Referral. Tanpa baris → DEFAULT_REFERRAL.
+model ReferralSetting {
+  id                    Int      @id @default(1)
+  customerEnabled       Boolean
+  customerReferrerBonus Int
+  customerRefereeBonus  Int
+  /// Order pertama yang diajak minimal segini (nilai belanja) agar bonus cair.
+  customerMinGoods      Int
+  customerMonthlyCap    Int
+  customerLifetimeCap   Int
+  driverEnabled         Boolean
+  driverBonus           Int
+  /// Driver baru harus menyelesaikan sekian order agar pengajak dapat bonus.
+  driverRequiredOrders  Int
+  driverMonthlyCap      Int
+  driverLifetimeCap     Int
+  updatedBy             Int?
+  updatedAt             DateTime @updatedAt
+
+  @@map("referral_settings")
+}
