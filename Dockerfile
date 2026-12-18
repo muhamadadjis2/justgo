@@ -38,6 +38,8 @@ COPY package.json package-lock.json ./
 # --omit=peer/optional: tanpa ini npm ikut memasang prisma CLI, typescript, react, dll. (peerOptional @prisma/client)
 RUN npm ci --omit=dev --omit=peer --omit=optional --ignore-scripts --no-audit --no-fund && npm cache clean --force \
  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /opt/yarn* /usr/local/bin/yarn*
+# Binary sharp (kompresi foto dokumen) adalah optionalDependency per platform → ambil hasil `npm ci` stage deps (alpine/musl, dari lockfile).
+COPY --from=deps /app/node_modules/@img ./node_modules/@img
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/public ./public
 USER node

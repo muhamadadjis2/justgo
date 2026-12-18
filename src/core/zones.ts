@@ -126,23 +126,36 @@ export async function createZone(input: ZoneInput, adminId: number) {
   return z;
 }
 
-export async function updateZone(id: number, patch: { radiusKm?: number; active?: boolean }, adminId: number) {
+export async function updateZone(
+  id: number,
+  patch: { name?: string; centerLat?: number; centerLng?: number; radiusKm?: number; active?: boolean },
+  adminId: number,
+) {
   const z = await tx(async (t) => {
     const before = await t.serviceZone.findUniqueOrThrow({ where: { id } });
-    if (patch.radiusKm != null) validateZone({ ...before, radiusKm: patch.radiusKm });
+    const geo =
+      patch.name != null || patch.centerLat != null || patch.centerLng != null || patch.radiusKm != null
+        ? validateZone({
+            name: patch.name ?? before.name,
+            centerLat: patch.centerLat ?? before.centerLat,
+            centerLng: patch.centerLng ?? before.centerLng,
+            radiusKm: patch.radiusKm ?? before.radiusKm,
+          })
+        : null;
+    if (geo && geo.name.toLowerCase() !== before.name.toLowerCase()
+      && (await t.serviceZone.count({ where: { name: geo.name, id: { not: id } } })) > 0)
+      throw new DomainError("INVALID_ZONE", "Nama area sudah dipakai area lain.");
     if (patch.active === false && (await t.serviceZone.count({ where: { active: true, id: { not: id } } })) === 0)
       throw new DomainError("LAST_ZONE", "Minimal harus ada satu area aktif.");
     const z = await t.serviceZone.update({
       where: { id },
       data: {
-        ...(patch.radiusKm != null ? { radiusKm: Math.round(patch.radiusKm * 100) / 100 } : {}),
+        ...(geo ?? {}),
         ...(patch.active != null ? { active: patch.active } : {}),
       },
     });
-    await audit(t, {
-      actorType: "ADMIN", actorId: adminId, action: "zone.update", entity: "zone", entityId: id,
-      before: { radiusKm: before.radiusKm, active: before.active }, after: { radiusKm: z.radiusKm, active: z.active },
-    });
+    const pick = (x: typeof before) => ({ name: x.name, centerLat: x.centerLat, centerLng: x.centerLng, radiusKm: x.radiusKm, active: x.active });
+    await audit(t, { actorType: "ADMIN", actorId: adminId, action: "zone.update", entity: "zone", entityId: id, before: pick(before), after: pick(z) });
     return z;
   });
   invalidateZones();

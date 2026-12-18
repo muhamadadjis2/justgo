@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import type { DocumentKind, Platform, Role, Vehicle } from "../generated/prisma/client.js";
 import { decryptBytes, encryptBytes } from "../lib/security.js";
 import { sniffImage } from "../lib/image.js";
+import { compressDocumentPhoto } from "../lib/compress.js";
 import { ensureWallet } from "./wallet.js";
 import { audit } from "./audit.js";
 import { notifier, safeNotify } from "./notifier.js";
@@ -138,18 +139,28 @@ export function normalizePhone(raw: string): string | null {
   return /^62\d{8,13}$/.test(d) ? d : null;
 }
 
-/** Batas ukuran foto dokumen runner (KTP / foto diri). */
-export const MAX_DOC_BYTES = 5 * 1024 * 1024;
+/** Batas ukuran foto UPLOAD dokumen runner (KTP / foto diri). Yang disimpan hasil kompresi (umumnya < 200 KB). */
+export const MAX_DOC_BYTES = 10 * 1024 * 1024;
 export const DOC_LABEL: Record<DocumentKind, string> = { KTP: "Foto KTP", SELFIE: "Foto diri" };
 
-/** Validasi foto: wajib ada, ≤ 5 MB, magic bytes JPEG/PNG/WebP (ekstensi/Content-Type dari browser tidak dipercaya). */
+/** Validasi foto: wajib ada, ≤ 10 MB, magic bytes JPEG/PNG/WebP (ekstensi/Content-Type dari browser tidak dipercaya). */
 export function checkDocumentPhoto(b: Buffer | null | undefined, kind: DocumentKind) {
   const label = DOC_LABEL[kind];
   if (!b || b.length === 0) throw new DomainError("PHOTO_REQUIRED", `${label} wajib diunggah.`);
-  if (b.length > MAX_DOC_BYTES) throw new DomainError("PHOTO_TOO_LARGE", `${label} maksimal 5 MB.`);
+  if (b.length > MAX_DOC_BYTES) throw new DomainError("PHOTO_TOO_LARGE", `${label} maksimal ${MAX_DOC_BYTES / 1024 / 1024} MB.`);
   const mime = sniffImage(b);
   if (mime === "application/octet-stream") throw new DomainError("PHOTO_INVALID", `${label} harus berupa gambar JPG, PNG, atau WebP.`);
   return { data: b, mime };
+}
+
+/** Validasi lalu kompres (WebP ≤ 1280 px, tanpa metadata) — dipanggil di luar transaksi DB. */
+export async function prepareDocumentPhoto(b: Buffer | null | undefined, kind: DocumentKind) {
+  const photo = checkDocumentPhoto(b, kind);
+  try {
+    return await compressDocumentPhoto(photo.data);
+  } catch {
+    throw new DomainError("PHOTO_INVALID", `${DOC_LABEL[kind]} rusak atau tidak bisa dibaca. Coba foto ulang.`);
+  }
 }
 
 /** AAD mengikat ciphertext ke runner & jenis dokumennya: blob tidak bisa dipindah ke baris lain. */
@@ -201,8 +212,8 @@ export async function adminCreateRunner(input: AdminRunnerInput, adminId: number
   if (input.vehicle !== "MOTOR" && input.vehicle !== "OTHER") throw new DomainError("VEHICLE_REQUIRED", "Pilih jenis kendaraan.");
   const vehicleNote = input.vehicle === "OTHER" ? input.vehicleNote?.trim().slice(0, 60) || null : null;
   if (input.vehicle === "OTHER" && !vehicleNote) throw new DomainError("VEHICLE_REQUIRED", "Sebutkan jenis kendaraan lainnya.");
-  const ktp = checkDocumentPhoto(input.ktp, "KTP");
-  const selfie = checkDocumentPhoto(input.selfie, "SELFIE");
+  const ktp = await prepareDocumentPhoto(input.ktp, "KTP");
+  const selfie = await prepareDocumentPhoto(input.selfie, "SELFIE");
   const numbers = [...new Set([phone, tgPhone])];
 
   const user = await tx(async (t) => {
@@ -270,7 +281,7 @@ Tekan tombol di bawah untuk memindahkan akun Telegram ini ke akun runner.`,
 
 /** Admin mengunggah / mengganti foto KTP atau foto diri runner yang sudah ada. */
 export async function adminReplaceRunnerDocument(runnerUserId: number, kind: DocumentKind, file: Buffer | null | undefined, adminId: number) {
-  const photo = checkDocumentPhoto(file, kind);
+  const photo = await prepareDocumentPhoto(file, kind);
   return tx(async (t) => {
     await t.runner.findUniqueOrThrow({ where: { userId: runnerUserId } });
     const sameKtp = await storeDocument(t, runnerUserId, kind, photo, adminId);

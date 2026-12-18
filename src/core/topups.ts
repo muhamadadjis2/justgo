@@ -161,3 +161,17 @@ export async function adminManualTopup(userId: number, amount: number, adminId: 
   );
   return { topup: result, balance: w.balance };
 }
+
+/**
+ * Teks rekening tujuan top-up untuk bot (HTML Telegram, sudah di-escape). Diambil dari .env:
+ * TOPUP_BANK_NAME, TOPUP_ACCOUNT_NUMBER, TOPUP_ACCOUNT_NAME (+ PAYMENT_INSTRUCTIONS opsional).
+ */
+export function paymentDestinationText(c: Pick<typeof config, "TOPUP_BANK_NAME" | "TOPUP_ACCOUNT_NUMBER" | "TOPUP_ACCOUNT_NAME" | "PAYMENT_INSTRUCTIONS"> = config): string {
+  const note = c.PAYMENT_INSTRUCTIONS ? `\n${esc(c.PAYMENT_INSTRUCTIONS)}` : "";
+  if (!c.TOPUP_ACCOUNT_NUMBER) return note.trim() || "Rekening top-up belum diatur. Hubungi admin.";
+  return (
+    `🏦 Transfer ke:\n<b>${esc(c.TOPUP_BANK_NAME || "Bank")}</b> · <code>${esc(c.TOPUP_ACCOUNT_NUMBER)}</code>` +
+    (c.TOPUP_ACCOUNT_NAME ? `\na.n. <b>${esc(c.TOPUP_ACCOUNT_NAME)}</b>` : "") +
+    note
+  );
+}

@@ -681,8 +681,17 @@ ${card("Direktori Runner", table(["Runner", "Area kerja", "Status", "Aktivitas",
     <div class="flex justify-between gap-2"><span>Titik pusat</span><a class="font-semibold text-indigo-600 tabular-nums" href="https://www.google.com/maps/search/?api=1&query=${z.centerLat},${z.centerLng}" target="_blank" rel="noopener noreferrer">${z.centerLat.toFixed(5)}, ${z.centerLng.toFixed(5)}</a></div>
     <div class="flex justify-between"><span>Runner khusus</span><strong class="text-slate-900 tabular-nums">${z._count.runners} runner</strong></div>
     <div class="flex justify-between"><span>Total order</span><strong class="text-blue-600 tabular-nums">${z._count.orders} order</strong></div>
-    <form method="post" action="/admin/zones/${z.id}/radius" class="flex items-center justify-between gap-2 pt-1">${csrfField(a.csrf)}<span>Radius</span><span class="flex items-center gap-1.5"><input name="radiusKm" type="number" min="0.2" max="20" step="0.1" value="${z.radiusKm}" class="${INPUT_SM} w-20 text-right tabular-nums"><span>km</span><button class="${BTN.ghost} px-2!">Ubah</button></span></form>
+    <div class="flex justify-between"><span>Radius</span><strong class="text-slate-900 tabular-nums">${z.radiusKm} km</strong></div>
   </div>
+  <details class="mt-3 border-t border-slate-100 pt-3 group">
+    <summary class="cursor-pointer text-xs font-semibold text-indigo-600 select-none">Ubah area</summary>
+    <form method="post" action="/admin/zones/${z.id}/edit" class="space-y-2 mt-2">${csrfField(a.csrf)}
+      <label class="block text-[11px] text-slate-500">Nama area<input name="name" value="${esc(z.name)}" required minlength="2" maxlength="80" class="${INPUT_SM} w-full mt-0.5"></label>
+      <label class="block text-[11px] text-slate-500">Titik pusat (koordinat / link Maps)<input name="center" value="${z.centerLat}, ${z.centerLng}" required maxlength="200" class="${INPUT_SM} w-full mt-0.5 tabular-nums"></label>
+      <div class="flex items-end gap-2"><label class="block text-[11px] text-slate-500">Radius (km)<input name="radiusKm" type="number" min="0.2" max="20" step="0.1" value="${z.radiusKm}" required class="${INPUT_SM} w-24 mt-0.5 tabular-nums"></label><button class="${BTN.small} ml-auto">Simpan</button></div>
+      <p class="text-[11px] text-slate-400">Berlaku untuk order baru (≤ 15 detik). Order yang sudah dibuat tidak berubah.</p>
+    </form>
+  </details>
 </div>
 ${postButton(`/admin/zones/${z.id}/active`, z.active ? "Nonaktifkan Zona" : "Aktifkan Zona", a.csrf, { kind: "ghost", fields: { active: z.active ? "0" : "1" }, cls: "w-full py-2! rounded-xl!" }).replace('class="inline-flex"', 'class="flex"')}
 </div>`,
@@ -711,6 +720,15 @@ ${postButton(`/admin/zones/${z.id}/active`, z.active ? "Nonaktifkan Zona" : "Akt
       return act(reply, "/admin/zones", "Area ditambahkan.", async () => {
         if (!c) throw new DomainError("INVALID_ZONE", "Format koordinat: -6.930357, 107.609802");
         await createZone({ name: String(b.name ?? ""), centerLat: c.lat, centerLng: c.lng, radiusKm: Number(b.radiusKm) }, req.admin!.adminId);
+      });
+    });
+    r.post("/admin/zones/:id/edit", async (req, reply) => {
+      const { id } = idParam.parse(req.params);
+      const b = body(req);
+      const c = parseLatLng(String(b.center ?? ""));
+      return act(reply, "/admin/zones", "Area diperbarui.", async () => {
+        if (!c) throw new DomainError("INVALID_ZONE", "Format koordinat: -6.930357, 107.609802 (link pendek maps.app.goo.gl tidak berisi koordinat).");
+        await updateZone(id, { name: String(b.name ?? ""), centerLat: c.lat, centerLng: c.lng, radiusKm: Number(b.radiusKm) }, req.admin!.adminId);
       });
     });
     r.post("/admin/zones/:id/radius", async (req, reply) => {

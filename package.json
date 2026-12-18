@@ -38,6 +38,7 @@
     "dotenv": "18.0.10",
     "fastify": "5.12.8",
     "leaflet": "1.9.4",
+    "sharp": "0.35.6",
     "zod": "4.6.7"
   },
   "devDependencies": {

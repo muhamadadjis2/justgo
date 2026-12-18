@@ -1,21 +1,27 @@
-# CD: setelah CI di branch main lolos, deploy ke server lewat SSH (atau jalankan manual dari tab Actions).
-# Server menjalankan: git checkout commit yang lolos CI → docker compose (profile prod) build & up → cek /healthz.
+# CD JustGO — pola sama dengan SKI (ski-oneservice): build image di GitHub Actions → push Docker Hub →
+# kirim compose ke server → server pull & restart. Server TIDAK build (RAM server bersama SKI ketat).
 #
-# Siapkan di GitHub → Settings → Environments → "production" (aktifkan Required reviewers agar deploy butuh persetujuan):
-#   secrets  DEPLOY_SSH_KEY      private key khusus deploy (ed25519, tanpa passphrase), public key-nya di
-#                                ~/.ssh/authorized_keys user deploy di server
-#            DEPLOY_KNOWN_HOSTS  hasil `ssh-keyscan -t ed25519 <host>` (diverifikasi manual; mencegah MITM)
-#   vars     DEPLOY_HOST         hostname/IP server
-#            DEPLOY_USER         user deploy (anggota grup docker, bukan root)
-#            DEPLOY_PATH         folder clone repo di server, mis. /opt/justgo (berisi .env produksi)
-#            PUBLIC_URL          mis. https://jastip.example.com (untuk cek /healthz)
+# Jalan otomatis setelah CI sukses di branch main/master (push), atau manual dari tab Actions.
+#
+# Isi di GitHub repo justgo → Settings → Secrets and variables → Actions (nama sama dengan repo SKI;
+# secret berlaku per repo, jadi isi ulang di repo ini):
+#   secrets  DOCKERHUB_USERNAME   user Docker Hub (sama dengan SKI)
+#            DOCKERHUB_TOKEN      access token Docker Hub (Read & Write)
+#            SERVER_HOST          IP server (sama dengan SKI)
+#            SERVER_USER          user SSH (default root, sama dengan SKI)
+#            SERVER_SSH_KEY       private key SSH (atau SERVER_PASSWORD)
+#            SERVER_PASSWORD      opsional, bila tidak pakai key
+#            SERVER_PORT          opsional, default 22
+#            SERVER_FINGERPRINT   opsional tapi disarankan: fingerprint SHA256 host key server (cegah MITM)
+#   vars     PUBLIC_URL           mis. https://justgo.skioneservice.id (untuk cek /healthz)
+#            DEPLOY_PATH          opsional, default /var/www/justgo
 name: Deploy
 
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
-    branches: [main]
+    branches: [main, master]
   workflow_dispatch:
 
 permissions:
@@ -23,65 +29,149 @@ permissions:
 
 # Satu deploy dalam satu waktu; deploy baru menunggu (tidak membatalkan) yang sedang jalan.
 concurrency:
-  group: deploy-production
+  group: justgo-production-deployment
   cancel-in-progress: false
 
+env:
+  SHA: ${{ github.event_name == 'workflow_dispatch' && github.sha || github.event.workflow_run.head_sha }}
+  DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/var/www/justgo' }}
+
 jobs:
-  deploy:
+  # ==========================================================================
+  # JOB 1: BUILD & PUSH image runtime (api+worker) dan migrator ke Docker Hub
+  # ==========================================================================
+  build-and-push:
+    name: Build & Push ${{ matrix.image }}
     # Otomatis hanya bila CI sukses untuk push (bukan PR dari fork).
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - image: justgo-api
+            target: runtime
+          - image: justgo-migrator
+            target: migrator
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+
+      - name: Cek secret Docker Hub
+        env:
+          U: ${{ secrets.DOCKERHUB_USERNAME }}
+          T: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          [ -n "$U" ] && [ -n "$T" ] || { echo "::error::DOCKERHUB_USERNAME / DOCKERHUB_TOKEN belum diatur"; exit 1; }
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: ${{ matrix.target }}
+          push: true
+          provenance: false
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/${{ matrix.image }}:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/${{ matrix.image }}:${{ env.SHA }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,scope=${{ matrix.image }},mode=max,ignore-error=true
+
+  # ==========================================================================
+  # JOB 2: DEPLOY ke server SKI lewat SSH (pull & restart, tanpa build)
+  # ==========================================================================
+  deploy:
+    name: Deploy ke server
+    needs: build-and-push
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     environment:
       name: production
       url: ${{ vars.PUBLIC_URL }}
-    env:
-      SHA: ${{ github.event_name == 'workflow_dispatch' && github.sha || github.event.workflow_run.head_sha }}
-      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
-      DEPLOY_USER: ${{ vars.DEPLOY_USER }}
-      DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
-      PUBLIC_URL: ${{ vars.PUBLIC_URL }}
     steps:
-      - name: Siapkan SSH (host key diverifikasi, bukan StrictHostKeyChecking=no)
+      # Hanya file deploy yang dikirim ke server.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+          sparse-checkout: |
+            docker-compose.prod.yml
+            docker/mysql/init
+          sparse-checkout-cone-mode: false
+
+      - name: Kirim compose & init MySQL ke server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER || 'root' }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          password: ${{ secrets.SERVER_PASSWORD }}
+          port: ${{ secrets.SERVER_PORT || 22 }}
+          fingerprint: ${{ secrets.SERVER_FINGERPRINT }}
+          source: "docker-compose.prod.yml,docker/mysql/init/01-users.sh"
+          target: ${{ env.DEPLOY_PATH }}
+
+      - name: Pull image & restart container
+        uses: appleboy/ssh-action@v1.0.3
         env:
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: |
-          set -euo pipefail
-          for v in DEPLOY_HOST DEPLOY_USER DEPLOY_PATH PUBLIC_URL DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
-            [ -n "${!v}" ] || { echo "::error::$v belum diatur di environment production"; exit 1; }
-          done
-          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::SHA tidak valid"; exit 1; }
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          IMAGE_TAG: ${{ env.SHA }}
+          DEPLOY_PATH: ${{ env.DEPLOY_PATH }}
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER || 'root' }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          password: ${{ secrets.SERVER_PASSWORD }}
+          port: ${{ secrets.SERVER_PORT || 22 }}
+          fingerprint: ${{ secrets.SERVER_FINGERPRINT }}
+          envs: DOCKERHUB_USERNAME,DOCKERHUB_TOKEN,IMAGE_TAG,DEPLOY_PATH
+          script_stop: true
+          script: |
+            set -eu
+            cd "$DEPLOY_PATH"
+            if [ ! -f .env ]; then
+              echo "❌ $DEPLOY_PATH/.env belum ada. Jalankan scripts/server-setup.sh sekali di server (lihat docs/deploy-server.md)."
+              exit 1
+            fi
+            chmod 600 .env
+            export IMAGE_TAG
+            echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin >/dev/null
+            echo "📥 Pull image $IMAGE_TAG ..."
+            docker compose -f docker-compose.prod.yml pull --quiet
+            echo "🔄 Restart container ..."
+            docker compose -f docker-compose.prod.yml up -d --remove-orphans
+            echo "⏳ Menunggu api sehat ..."
+            for i in $(seq 1 40); do
+              s=$(docker inspect -f '{{.State.Health.Status}}' justgo-api 2>/dev/null || echo starting)
+              [ "$s" = "healthy" ] && break
+              sleep 3
+            done
+            docker compose -f docker-compose.prod.yml ps
+            if [ "$s" != "healthy" ]; then
+              echo "❌ api tidak sehat. Log terakhir:"; docker logs --tail 60 justgo-api; exit 1
+            fi
+            docker image prune -f >/dev/null
+            echo "✅ Deploy selesai ($IMAGE_TAG)."
 
-      - name: Deploy commit ${{ env.SHA }}
+      - name: Cek /healthz dari internet
+        if: vars.PUBLIC_URL != ''
+        env:
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
         run: |
-          set -euo pipefail
-          # Nilai dikirim sebagai argumen ber-quote ke skrip tetap (tidak diinterpolasi ke dalam kode remote).
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes \
-            "$DEPLOY_USER@$DEPLOY_HOST" bash -s -- "$DEPLOY_PATH" "$SHA" <<'REMOTE'
-          set -euo pipefail
-          cd "$1"
-          test -f .env || { echo ".env produksi tidak ada di $1"; exit 1; }
-          git fetch --quiet origin "$2"
-          git checkout --quiet --force "$2"
-          docker compose -f docker-compose.yml --profile prod up -d --build --remove-orphans
-          docker image prune -f >/dev/null
-          docker compose -f docker-compose.yml --profile prod ps
-          REMOTE
-
-      - name: Cek kesehatan
-        run: |
-          for i in $(seq 1 30); do
+          for i in $(seq 1 20); do
             if curl -fsS --max-time 5 "$PUBLIC_URL/healthz"; then echo; echo "Sehat."; exit 0; fi
             sleep 5
           done
-          echo "::error::/healthz tidak sehat setelah deploy"; exit 1
-
-      - name: Hapus kunci SSH
-        if: always()
-        run: rm -f ~/.ssh/deploy_key
+          echo "::warning::$PUBLIC_URL/healthz belum bisa diakses. Cek Proxy Host di Nginx Proxy Manager & DNS."

@@ -35,7 +35,7 @@ import {
 import { acceptOffer, rejectOffer, setDuty, offerNext, driverAvailability } from "../../core/dispatch.js";
 import { handleRunnerLocation } from "../../core/tracking.js";
 import { activeChatOrder, relayPhoto, relayText } from "../../core/relay.js";
-import { createTopup, attachTopupProof } from "../../core/topups.js";
+import { createTopup, attachTopupProof, paymentDestinationText } from "../../core/topups.js";
 import { cutoffText, feeText, lastPayoutAccount, payoutQuote, requestPayout, runnerBalances, transferEarningsToDeposit } from "../../core/runners.js";
 import { FEEDBACK_CHIPS, appRatingButtons, feedbackButtons, pendingRatingOrder, ratingButtons, submitRating } from "../../core/ratings.js";
 import { adminSummaryText, isAdminChat } from "../../core/ops.js";
@@ -802,7 +802,7 @@ async function startTopup(chatId: number, pid: string, user: UserWithRunner, nom
   await reply(
     chatId,
     `🧾 <b>Top-up ${esc(t.reference)}</b>\nTransfer <b>TEPAT ${rupiah(t.amount)}</b> (sudah termasuk kode unik ${t.uniqueCode} agar mudah dicocokkan — ikut masuk ke saldo).\n\n` +
-      `${esc(config.PAYMENT_INSTRUCTIONS)}\n\nSetelah transfer, <b>kirim foto bukti transfer</b> di chat ini.`,
+      `${paymentDestinationText()}\n\nSetelah transfer, <b>kirim foto bukti transfer</b> di chat ini.`,
     CANCEL_KB,
   );
 }

@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { deflateSync } from "node:zlib";
 import { prisma } from "../src/db.js";
 import { setNotifier, type LiveLoc, type Notifier, type OutMessage } from "../src/core/notifier.js";
 import { registerUser, type AdminRunnerInput } from "../src/core/users.js";
@@ -135,10 +137,34 @@ export function draft(pay: "CASH" | "CUSTOMER_DEPOSIT", est = 30_000) {
   };
 }
 
-/** Gambar palsu yang lolos cek magic bytes (isi unik per panggilan supaya tidak terdeteksi KTP ganda). */
-export const fakeJpeg = (tag = String(++seq)) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(`jpeg-${tag}`)]);
-export const fakePng = (tag = String(++seq)) =>
-  Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from(`png-${tag}`)]);
+const crcTable = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+const crc32 = (b: Buffer) => {
+  let c = 0xffffffff;
+  for (const x of b) c = crcTable[(c ^ x) & 0xff]! ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+};
+const chunk = (type: string, data: Buffer) => {
+  const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+  const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([len, body, crc]);
+};
+/** PNG RGB asli (bisa didekode sharp). Piksel diturunkan dari `tag` → foto berbeda per tag, sama untuk tag yang sama. */
+export function pngImage(tag: string, width = 16, height = 16): Buffer {
+  const seed = createHash("sha256").update(tag).digest();
+  const raw = Buffer.alloc((width * 3 + 1) * height);
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width * 3; x++) raw[y * (width * 3 + 1) + 1 + x] = seed[((((x / 3) | 0) >> 3) + (y >> 3)) % 32]! ^ ((x % 3) * 40);
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0); ihdr.writeUInt32BE(height, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
+}
+/** Foto dokumen untuk test (unik per panggilan supaya tidak terdeteksi KTP ganda). */
+export const fakePhoto = (tag = String(++seq)) => pngImage(`photo-${tag}`);
 
 /** Input lengkap pendaftaran driver oleh admin (nomor Telegram = nomor HP kecuali di-override). */
 export async function runnerInput(o: Partial<AdminRunnerInput> & { phone: string }): Promise<AdminRunnerInput> {
@@ -149,8 +175,8 @@ export async function runnerInput(o: Partial<AdminRunnerInput> & { phone: string
     zoneId: zone.id,
     vehicle: "MOTOR",
     verified: false,
-    ktp: fakeJpeg(),
-    selfie: fakePng(),
+    ktp: fakePhoto(),
+    selfie: fakePhoto(),
     ...o,
   };
 }

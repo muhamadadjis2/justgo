@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import sharp from "sharp";
+import { sniffImage } from "../src/lib/image.js";
 import { prisma } from "../src/db.js";
 import { reconcile } from "../src/core/wallet.js";
 import { acceptOffer, driverAvailability, offerNext } from "../src/core/dispatch.js";
@@ -7,9 +9,10 @@ import { handleRunnerLocation } from "../src/core/tracking.js";
 import { pendingRatingOrder, submitRating } from "../src/core/ratings.js";
 import { adminCreateRunner, adminReplaceRunnerDocument, linkRunnerAccount, readRunnerDocument, setRunnerVerification } from "../src/core/users.js";
 import { markPayoutPaid, payoutSchedule, requestPayout } from "../src/core/runners.js";
-import { parseLatLng } from "../src/core/zones.js";
+import { activeZones, createZone, parseLatLng, updateZone } from "../src/core/zones.js";
+import { paymentDestinationText } from "../src/core/topups.js";
 import { adminSummaryText } from "../src/core/ops.js";
-import { draft, fakeJpeg, fakePng, fund, makeCustomer, makeRunner, near, resetDb, runnerInput, useFakeNotifier, wallet, type FakeNotifier } from "./helpers.js";
+import { draft, fakePhoto, fund, pngImage, makeCustomer, makeRunner, near, resetDb, runnerInput, useFakeNotifier, wallet, type FakeNotifier } from "./helpers.js";
 
 let fake: FakeNotifier;
 const key = () => `k-${Math.random()}`;
@@ -90,6 +93,27 @@ describe("payment hold (celah kerugian)", () => {
   });
 });
 
+describe("area bisa diedit & rekening top-up dari env", () => {
+  it("nama, titik pusat & radius area bisa diubah; nama kembar & koordinat salah ditolak; tercatat audit", async () => {
+    const z = await createZone({ name: "Dago", centerLat: -6.885, centerLng: 107.613, radiusKm: 2 }, 1);
+    await createZone({ name: "Pungkur", centerLat: -6.93, centerLng: 107.61, radiusKm: 2 }, 1);
+    await updateZone(z.id, { name: "Dago Atas", centerLat: -6.87, centerLng: 107.62, radiusKm: 3.25 }, 1);
+    expect((await activeZones()).find((x) => x.id === z.id)).toMatchObject({ name: "Dago Atas", centerLat: -6.87, centerLng: 107.62, radiusKm: 3.25 });
+    await expect(updateZone(z.id, { name: "pungkur" }, 1)).rejects.toThrow(/sudah dipakai/); // kolasi MySQL tidak membedakan huruf besar/kecil
+    await expect(updateZone(z.id, { name: "DAGO ATAS" }, 1)).resolves.toMatchObject({ name: "DAGO ATAS" }); // ganti kapitalisasi nama sendiri boleh
+    await expect(updateZone(z.id, { centerLat: 200 }, 1)).rejects.toThrow(/Koordinat pusat tidak valid/);
+    expect(await prisma.auditLog.count({ where: { action: "zone.update", entityId: String(z.id) } })).toBeGreaterThanOrEqual(1);
+  });
+
+  it("teks rekening top-up memakai TOPUP_* (di-escape), fallback bila belum diatur", () => {
+    const t = paymentDestinationText({ TOPUP_BANK_NAME: "BCA", TOPUP_ACCOUNT_NUMBER: "1234567890", TOPUP_ACCOUNT_NAME: "JustGO <Indonesia>", PAYMENT_INSTRUCTIONS: "atau QRIS" });
+    expect(t).toContain("<b>BCA</b> · <code>1234567890</code>");
+    expect(t).toContain("a.n. <b>JustGO &lt;Indonesia&gt;</b>");
+    expect(t).toContain("atau QRIS");
+    expect(paymentDestinationText({ TOPUP_BANK_NAME: "", TOPUP_ACCOUNT_NUMBER: "", TOPUP_ACCOUNT_NAME: "", PAYMENT_INSTRUCTIONS: "" })).toMatch(/belum diatur/);
+  });
+});
+
 describe("alamat warung wajib", () => {
   it("tanpa lokasi warung → wajib nama tempat + patokan / link", async () => {
     const c = await makeCustomer(100_000);
@@ -148,8 +172,8 @@ describe("cek ketersediaan driver", () => {
 
 describe("pendaftaran driver hanya oleh admin", () => {
   it("data lengkap tersimpan, foto terenkripsi di DB (bisa dibuka admin + tercatat audit), status menunggu verifikasi", async () => {
-    const ktp = fakeJpeg("ktp-asli");
-    const input = await runnerInput({ name: "Budi  Santoso", telegramPhone: "+62 812-1111-2222", phone: "081233334444", ktp, selfie: fakePng() });
+    const ktp = fakePhoto("ktp-asli");
+    const input = await runnerInput({ name: "Budi  Santoso", telegramPhone: "+62 812-1111-2222", phone: "081233334444", ktp, selfie: fakePhoto() });
     const u = await adminCreateRunner(input, 1);
     const r = await prisma.runner.findUniqueOrThrow({ where: { userId: u.id }, include: { zones: true, user: true, documents: true } });
     expect(r).toMatchObject({ verification: "PENDING", vehicle: "MOTOR", telegramPhone: "6281211112222" });
@@ -157,12 +181,13 @@ describe("pendaftaran driver hanya oleh admin", () => {
     expect(r.zones.map((z) => z.zoneId)).toEqual([input.zoneId]);
     expect(r.documents.map((d) => d.kind).sort()).toEqual(["KTP", "SELFIE"]);
     const stored = r.documents.find((d) => d.kind === "KTP")!;
-    expect(Buffer.from(stored.data).includes(Buffer.from("ktp-asli"))).toBe(false); // bukan plaintext
-    expect(stored).toMatchObject({ mime: "image/jpeg", size: ktp.length, uploadedBy: 1 });
+    expect(Buffer.from(stored.data).includes(ktp.subarray(8, 40))).toBe(false); // bukan plaintext
+    expect(stored).toMatchObject({ mime: "image/webp", uploadedBy: 1 }); // dikompres ke WebP
     expect(fake.sent.some((s) => s.kind === "admin" && /Driver baru didaftarkan/.test(s.text ?? ""))).toBe(true);
 
     const doc = await readRunnerDocument(u.id, "KTP", 1);
-    expect(doc?.data.equals(ktp)).toBe(true);
+    expect(doc && sniffImage(doc.data)).toBe("image/webp");
+    expect(doc?.data.length).toBe(stored.size);
     expect(await prisma.auditLog.count({ where: { action: "runner.view_ktp", entityId: String(u.id) } })).toBe(1);
 
     // ciphertext terikat ke pemiliknya: blob yang dipindah ke runner lain gagal didekripsi
@@ -181,7 +206,7 @@ describe("pendaftaran driver hanya oleh admin", () => {
     await expect(adminCreateRunner({ ...ok, phone: "123" }, 1)).rejects.toThrow(/Nomor HP/);
     await expect(adminCreateRunner({ ...ok, ktp: null }, 1)).rejects.toThrow(/Foto KTP wajib/);
     await expect(adminCreateRunner({ ...ok, selfie: Buffer.from("<svg onload=alert(1)>") }, 1)).rejects.toThrow(/JPG, PNG, atau WebP/);
-    await expect(adminCreateRunner({ ...ok, selfie: Buffer.alloc(6 * 1024 * 1024, 0xff) }, 1)).rejects.toThrow(/maksimal 5 MB/);
+    await expect(adminCreateRunner({ ...ok, selfie: Buffer.alloc(11 * 1024 * 1024, 0xff) }, 1)).rejects.toThrow(/maksimal 10 MB/);
     await expect(adminCreateRunner({ ...ok, vehicle: "OTHER" }, 1)).rejects.toThrow(/kendaraan/);
     await expect(adminCreateRunner({ ...ok, zoneId: 999 }, 1)).rejects.toThrow(/area/);
     expect(await prisma.user.count()).toBe(0);
@@ -192,7 +217,7 @@ describe("pendaftaran driver hanya oleh admin", () => {
   });
 
   it("KTP identik dengan runner lain → diperingatkan; verifikasi butuh dua foto", async () => {
-    const ktp = fakeJpeg("ktp-sama");
+    const ktp = fakePhoto("ktp-sama");
     const a = await adminCreateRunner(await runnerInput({ phone: "081200000001", ktp }), 1);
     const b = await adminCreateRunner(await runnerInput({ phone: "081200000002", ktp }), 1);
     expect(b.sameKtp).toEqual([a.id]);
@@ -200,8 +225,20 @@ describe("pendaftaran driver hanya oleh admin", () => {
 
     await prisma.runnerDocument.deleteMany({ where: { runnerUserId: a.id, kind: "SELFIE" } });
     await expect(setRunnerVerification(a.id, true, 1)).rejects.toThrow(/foto KTP dan foto diri/);
-    await adminReplaceRunnerDocument(a.id, "SELFIE", fakePng(), 1);
+    await adminReplaceRunnerDocument(a.id, "SELFIE", fakePhoto(), 1);
     await expect(setRunnerVerification(a.id, true, 1)).resolves.toMatchObject({ verification: "VERIFIED" });
+  });
+
+  it("foto dokumen dikompres: sisi terpanjang ≤ 1280 px, WebP, jauh lebih kecil; file rusak ditolak", async () => {
+    const big = pngImage("foto-hp", 3000, 2000);
+    const u = await adminCreateRunner(await runnerInput({ phone: "081200000077", ktp: big }), 1);
+    const doc = (await readRunnerDocument(u.id, "KTP", 1))!;
+    const meta = await sharp(doc.data).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(["webp", 1280, 853]);
+    expect(doc.data.length).toBeLessThan((1280 * 853 * 3) / 5); // jauh di bawah bitmap mentah 1280 px (gambar uji berpola tajam; foto asli jauh lebih kecil)
+    expect(meta.exif).toBeUndefined();
+    const broken = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("bukan-gambar")]);
+    await expect(adminReplaceRunnerDocument(u.id, "SELFIE", broken, 1)).rejects.toThrow(/rusak atau tidak bisa dibaca/);
   });
 
   it("driver menautkan akun lewat Nomor Telegram yang diisi admin", async () => {

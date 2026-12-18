@@ -74,9 +74,12 @@ const schema = z.object({
   RELAY_RATE_PER_MINUTE: int(20),
   PING_RETENTION_DAYS: int(30),
 
-  PAYMENT_INSTRUCTIONS: z
-    .string()
-    .default("Transfer ke rekening/QRIS resmi JustGO (atur PAYMENT_INSTRUCTIONS di .env)."),
+  /** Rekening tujuan top-up yang ditampilkan bot. Ubah di .env lalu restart api & worker. */
+  TOPUP_BANK_NAME: z.string().trim().max(40).default(""),
+  TOPUP_ACCOUNT_NUMBER: z.string().trim().max(40).default(""),
+  TOPUP_ACCOUNT_NAME: z.string().trim().max(80).default(""),
+  /** Catatan tambahan opsional di bawah rekening (mis. "atau scan QRIS di bio bot"). */
+  PAYMENT_INSTRUCTIONS: z.string().trim().max(300).default(""),
 });
 
 const parsed = schema.safeParse(process.env);

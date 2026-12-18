@@ -1,0 +1,139 @@
+# ============================================================================
+# JustGO — PRODUCTION di server bersama SKI (folder server: /var/www/justgo)
+#   Dikirim ke server oleh .github/workflows/deploy.yml, lalu:
+#     docker compose -f docker-compose.prod.yml pull
+#     docker compose -f docker-compose.prod.yml up -d --remove-orphans
+#
+# Pola sama dengan SKI:
+#   - Image dibangun di GitHub Actions → Docker Hub; server hanya pull (tidak build: RAM server ketat).
+#   - HTTPS oleh Nginx Proxy Manager milik SKI: Proxy Host <domain JustGO> → http://172.17.0.1:${JUSTGO_PORT}.
+#     Port api hanya di-bind ke 172.17.0.1 (bridge docker0), jadi TIDAK terbuka ke internet.
+#   - Tanpa Caddy (port 80/443 sudah dipakai Nginx Proxy Manager).
+#
+# Anggaran RAM (limit, bukan pemakaian riil): mysql 320M + api 256M + worker 160M = 736M
+#   (+ migrate 160M sesaat saat deploy). Pantau `docker stats` setelah deploy pertama.
+# ============================================================================
+name: justgo
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-app: &app
+  image: ${DOCKERHUB_USERNAME:?isi DOCKERHUB_USERNAME di .env}/justgo-api:${IMAGE_TAG:-latest}
+  env_file: .env
+  restart: unless-stopped
+  logging: *default-logging
+  read_only: true
+  tmpfs:
+    - /tmp:size=32m
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  networks: [db, egress]
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: justgo-mysql
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?isi MYSQL_ROOT_PASSWORD di .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-justgo}
+      MYSQL_USER: ${MYSQL_MIGRATOR_USER:-justgo_migrator}
+      MYSQL_PASSWORD: ${MYSQL_MIGRATOR_PASSWORD:?isi MYSQL_MIGRATOR_PASSWORD di .env}
+      MYSQL_APP_USER: ${MYSQL_APP_USER:-justgo_app}
+      MYSQL_APP_PASSWORD: ${MYSQL_APP_PASSWORD:?isi MYSQL_APP_PASSWORD di .env}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --local-infile=0
+      - --skip-name-resolve
+      - --default-time-zone=+00:00
+      # Hemat memori (data JustGO kecil): buffer pool kecil, tanpa performance_schema.
+      - --innodb-buffer-pool-size=96M
+      - --innodb-log-buffer-size=8M
+      - --performance-schema=OFF
+      - --max-connections=40
+      - --table-open-cache=400
+      - --tmp-table-size=16M
+      - --max-heap-table-size=16M
+    volumes:
+      - justgo_mysql:/var/lib/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        limits:
+          memory: 320M
+    networks: [db]
+
+  migrate:
+    image: ${DOCKERHUB_USERNAME:?isi DOCKERHUB_USERNAME di .env}/justgo-migrator:${IMAGE_TAG:-latest}
+    container_name: justgo-migrate
+    logging: *default-logging
+    environment:
+      DATABASE_URL: mysql://${MYSQL_MIGRATOR_USER:-justgo_migrator}:${MYSQL_MIGRATOR_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-justgo}
+      NODE_OPTIONS: --max-old-space-size=128
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: "no"
+    read_only: true
+    tmpfs: ["/tmp", "/home/node"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        limits:
+          memory: 160M
+    networks: [db]
+
+  api:
+    <<: *app
+    container_name: justgo-api
+    command: ["node", "dist/main.js", "api"]
+    environment:
+      DATABASE_URL: mysql://${MYSQL_APP_USER:-justgo_app}:${MYSQL_APP_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-justgo}
+      NODE_OPTIONS: --max-old-space-size=136
+    ports:
+      - "172.17.0.1:${JUSTGO_PORT:-3020}:3000"
+    deploy:
+      resources:
+        limits:
+          memory: 256M # + ruang native untuk kompresi foto (sharp) di luar heap Node
+
+  worker:
+    <<: *app
+    container_name: justgo-worker
+    command: ["node", "dist/main.js", "worker"]
+    environment:
+      DATABASE_URL: mysql://${MYSQL_APP_USER:-justgo_app}:${MYSQL_APP_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-justgo}
+      NODE_OPTIONS: --max-old-space-size=112
+    healthcheck:
+      disable: true
+    deploy:
+      resources:
+        limits:
+          memory: 160M
+
+networks:
+  db:
+    name: justgo-db
+    internal: true # MySQL tanpa akses internet & tidak terekspos
+  egress:
+    name: justgo-egress
+
+volumes:
+  justgo_mysql:

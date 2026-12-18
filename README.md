@@ -87,23 +87,26 @@ npm run dummy:clean               # hapus semua data dummy
 
 Selama data dummy ada, halaman Laporan menampilkan peringatan "Data simulasi aktif".
 
-## Deploy production (VPS)
+## Deploy production (server SKI)
 
-1. Pasang Docker, arahkan DNS domain ke VPS, buka port 80/443 saja (firewall).
-2. Salin repo, buat `.env` dari `.env.example`: `NODE_ENV=production`, `TELEGRAM_MODE=webhook`, `PUBLIC_BASE_URL=https://domainmu`, `DOMAIN=domainmu`, semua secret acak panjang. `chmod 600 .env`.
-3. `docker compose -f docker-compose.yml --profile prod up -d --build` (**tanpa** file override dev).
-4. `docker compose -f docker-compose.yml run --rm api node dist/cli/create-admin.js <username>`.
+Panduan lengkap: [docs/deploy-server.md](docs/deploy-server.md). Ringkasnya:
 
-Aplikasi menolak start di production bila konfigurasi tidak aman (webhook secret < 32 karakter, kunci enkripsi salah, cookie tidak `Secure`, URL bukan https).
+1. Sekali di server: `scripts/server-setup.sh` membuat `/var/www/justgo/.env` (secret acak dibuat di server).
+2. Nginx Proxy Manager SKI: Proxy Host domain JustGO → `http://172.17.0.1:3020` + SSL.
+3. GitHub secrets dengan nama sama seperti repo SKI (`DOCKERHUB_*`, `SERVER_*`), variable `PUBLIC_URL`.
+4. Push ke `master` → CI → **Deploy**: build image di Actions → Docker Hub → server `pull` + `up -d` dengan `docker-compose.prod.yml` (tanpa build di server, dengan limit RAM per container).
+5. Sekali setelah deploy pertama: `docker exec -it justgo-api node dist/cli/create-admin.js admin`.
+
+Aplikasi menolak start di production bila konfigurasi tidak aman (webhook secret < 32 karakter, kunci enkripsi salah, cookie tidak `Secure`, URL bukan https, password database atau URL masih nilai contoh).
+
+Server sendiri tanpa reverse proxy lain: `docker compose -f docker-compose.yml --profile prod up -d --build` (memakai Caddy untuk HTTPS).
 
 ### CI/CD (GitHub Actions)
 
 - **CI** (`.github/workflows/ci.yml`, tiap push & PR): typecheck, seluruh test dengan MySQL 8.4 asli, `npm audit` (gagal bila ada celah high/critical), build image runtime & migrator.
 - **CodeQL** (`codeql.yml`): analisis keamanan statis TypeScript + workflow, tiap push/PR & mingguan.
 - **Dependabot** (`.github/dependabot.yml`): PR update mingguan untuk npm, GitHub Actions, base image Docker.
-- **Deploy** (`deploy.yml`): otomatis setelah CI sukses di `main` (atau manual dari tab Actions). SSH ke server → `git checkout <commit>` → `docker compose -f docker-compose.yml --profile prod up -d --build` → cek `/healthz`.
-
-Persiapan sekali: di server buat user deploy (anggota grup `docker`, bukan root), clone repo ke mis. `/opt/justgo` (akses repo pakai *deploy key* read-only), isi `.env` produksi. Di GitHub → Settings → Environments → `production` (aktifkan *Required reviewers*): secret `DEPLOY_SSH_KEY` (private key khusus deploy) & `DEPLOY_KNOWN_HOSTS` (hasil `ssh-keyscan -t ed25519 <host>`, cek fingerprint-nya), variable `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PATH`, `PUBLIC_URL`. Aktifkan Branch protection di `main`: wajib lolos `test` & `docker`.
+- **Deploy** (`deploy.yml`): otomatis setelah CI sukses di `master` (atau manual dari tab Actions), pola sama dengan SKI.
 
 ### Referral (dashboard → Referral)
 
