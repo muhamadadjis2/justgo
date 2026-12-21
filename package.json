@@ -26,17 +26,17 @@
     "audit": "npm audit --omit=dev"
   },
   "dependencies": {
-    "@fastify/cookie": "11.1.5",
+    "@fastify/cookie": "11.1.6",
     "@fastify/formbody": "9.0.2",
     "@fastify/helmet": "13.2.1",
-    "@fastify/multipart": "10.1.9",
+    "@fastify/multipart": "10.1.10",
     "@fastify/rate-limit": "11.3.0",
-    "@fontsource-variable/inter": "5.3.0",
-    "@fontsource-variable/plus-jakarta-sans": "5.3.0",
+    "@fontsource-variable/inter": "5.3.2",
+    "@fontsource-variable/plus-jakarta-sans": "5.3.1",
     "@prisma/adapter-mariadb": "7.10.1",
     "@prisma/client": "7.10.1",
     "dotenv": "18.0.10",
-    "fastify": "5.12.8",
+    "fastify": "5.12.10",
     "leaflet": "1.9.4",
     "sharp": "0.35.6",
     "zod": "4.6.7"
@@ -44,12 +44,12 @@
   "devDependencies": {
     "@tailwindcss/cli": "4.3.5",
     "@types/node": "24.19.4",
-    "lucide-static": "1.88.0",
+    "lucide-static": "1.94.0",
     "pino-pretty": "13.2.0",
     "prisma": "7.10.1",
     "tailwindcss": "4.3.5",
-    "tsx": "4.23.15",
-    "typescript": "7.0.2",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2",
     "vitest": "5.1.2"
   },
   "overrides": {
